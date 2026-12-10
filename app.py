@@ -13,7 +13,6 @@ from secret_santa import (
     ROOT,
     build_email,
     build_wishlist_email,
-    build_wishlist_link_email,
     draw,
     is_valid_email,
     load_env,
@@ -349,17 +348,18 @@ def join(token):
         email = request.form.get("email", "").strip()
         wishlist = request.form.get("wishlist", "").strip()
 
-        # Déjà inscrit·e : on envoie son lien de wishlist à son adresse, sans
-        # l'afficher ici (sinon n'importe qui pourrait modifier la wishlist d'un autre).
+        # Déjà inscrit·e : on propose directement de faire ou modifier sa wishlist.
         existing = next((p for p in people if p["email"] == email.lower()), None)
         if existing:
             db.ensure_wishlist_tokens(conn, group["id"])
             existing = db.get_participant(conn, group["id"], existing["id"])
-            try:
-                deliver([build_wishlist_link_email(dict(existing), event_of(group), wishlist_url(existing))])
-            except (ValueError, OSError, smtplib.SMTPException):
-                app.logger.exception("Échec de l'envoi du lien de wishlist")
-            return render_template("join.html", group=group, already=True)
+            return render_template(
+                "join.html",
+                group=group,
+                already=True,
+                has_wishlist=bool(existing["wishlist"]),
+                wishlist_link=url_for("wishlist", token=existing["wishlist_token"]),
+            )
 
         error = check_participant(name, email, people)
         if not error and len(wishlist) > MAX_WISHLIST_LENGTH:

@@ -188,19 +188,21 @@ class WebTest(unittest.TestCase):
         self.assertEqual(self.sent, [])
         self.assertEqual([p for p in self.people(group) if p["name"] == "Chloé"][0]["wishlist"], "Du thé")
 
-    def test_already_registered_gets_wishlist_link_by_email(self):
+    def test_already_registered_gets_wishlist_button(self):
         token, group = self.create_group()
-        response = self.client.post(f"/rejoindre/{group['invite_token']}",
-                                    data={"name": "Quelqu'un", "email": "ALICE@example.com"})
-        page = response.get_data(as_text=True)
+        invite = f"/rejoindre/{group['invite_token']}"
+        page = self.client.post(invite, data={"name": "Quelqu'un", "email": "ALICE@example.com"}).get_data(as_text=True)
         self.assertIn("Tu es déjà inscrit·e", page)
-        self.assertNotIn("/wishlist/", page)  # le lien n'est jamais affiché sur la page
-        self.assertNotIn("Alice", page)       # ni le prénom lié à l'email
+        self.assertIn("Faire ma wishlist", page)
         self.assertEqual(len(self.people(group)), 2)
+        self.assertEqual(self.sent, [])
 
-        self.assertEqual([m["To"] for m in self.sent], ["alice@example.com"])
-        self.assertIn("Faire ma wishlist", self.html_of(self.sent[0]))
-        self.wishlist_link(self.sent[0])
+        alice = [p for p in self.people(group) if p["name"] == "Alice"][0]
+        self.assertIn(f'href="/wishlist/{alice["wishlist_token"]}"', page)
+
+        self.client.post(f"/wishlist/{alice['wishlist_token']}", data={"wishlist": "Du thé"})
+        page = self.client.post(invite, data={"name": "Alice", "email": "alice@example.com"}).get_data(as_text=True)
+        self.assertIn("Modifier ma wishlist", page)
 
     def test_unknown_wishlist_token_is_404(self):
         self.assertEqual(self.client.get("/wishlist/inconnu").status_code, 404)

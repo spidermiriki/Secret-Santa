@@ -297,34 +297,6 @@ def build_email(giver, receiver, event, note=None, wishlist_url=None):
     return msg
 
 
-def build_wishlist_link_email(person, event, wishlist_url):
-    """Email envoyé à une personne déjà inscrite qui repasse par le lien d'invitation."""
-    title = event.get("title") or "Secret Santa"
-    has_wishlist = bool((person.get("wishlist") or "").strip())
-    action = "modifier ta wishlist" if has_wishlist else "faire ta wishlist"
-    label = "Modifier ma wishlist" if has_wishlist else "Faire ma wishlist"
-
-    text = "\n".join(
-        [
-            f"Bonjour {person['name']} !",
-            "",
-            f"Tu es déjà inscrit·e au {title}.",
-            f"Tu peux {action} ici : {wishlist_url}",
-        ]
-    )
-    inner = f"""
-          <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(person['name'])}</strong> !</p>
-          <p style="margin:16px 0 0;font-size:16px;color:#555;">Tu es déjà inscrit·e à ce Secret Santa. Tu peux {action}&nbsp;:</p>
-          {_button(wishlist_url, label)}"""
-
-    msg = EmailMessage()
-    msg["Subject"] = f"{title} : tu es déjà inscrit·e"
-    msg["To"] = person["email"]
-    msg.set_content(text)
-    msg.add_alternative(_email_html(title, inner), subtype="html")
-    return msg
-
-
 def build_wishlist_email(giver, receiver, event):
     """Email envoyé à `giver` quand `receiver` (sa personne) écrit ou modifie sa wishlist."""
     title = event.get("title") or "Secret Santa"

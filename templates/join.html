@@ -19,13 +19,16 @@
   <div class="big-icon">{{ icon("check") }}</div>
   <h2>C'est noté, {{ joined_name }} !</h2>
   <p>Tu recevras le nom de ta personne par email au moment du tirage.</p>
-  <p class="hint">Pour faire ou modifier ta wishlist plus tard, repasse par ce lien avec ton email : on t'enverra ton lien personnel.</p>
+  <p class="hint">Pour faire ou modifier ta wishlist plus tard, repasse par ce lien avec ton email.</p>
 </div>
 {% elif already %}
 <div class="card card-center">
-  <div class="big-icon">{{ icon("mail") }}</div>
+  <div class="big-icon">{{ icon("check") }}</div>
   <h2>Tu es déjà inscrit·e</h2>
-  <p>Tu fais déjà partie de ce Secret Santa. On vient de t'envoyer un email avec ton lien personnel pour faire ta wishlist, ou la modifier si tu en as déjà une.</p>
+  <p>Tu fais déjà partie de ce Secret Santa.
+    {% if has_wishlist %}Tu peux modifier ta wishlist si tu veux.{% else %}Tu n'as pas encore de wishlist : profites-en pour en faire une !{% endif %}
+  </p>
+  <a class="btn btn-primary" href="{{ wishlist_link }}">{{ icon("gift") }} {{ 'Modifier ma wishlist' if has_wishlist else 'Faire ma wishlist' }}</a>
 </div>
 {% elif is_open %}
 <form class="card" method="post">
