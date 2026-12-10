@@ -1,6 +1,7 @@
 """Secret Santa : tirage au sort et envoi des résultats par email."""
 
 import argparse
+import base64
 import html
 import json
 import os
@@ -8,10 +9,12 @@ import random
 import smtplib
 import ssl
 import sys
+from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+DRAWS_DIR = ROOT / "tirages"
 
 
 def load_env(path):
@@ -59,6 +62,50 @@ def draw(participants, rng=random):
         (giver, shuffled[(i + 1) % len(shuffled)])
         for i, giver in enumerate(shuffled)
     ]
+
+
+def _encode(person):
+    return base64.b64encode(json.dumps(person, ensure_ascii=False).encode("utf-8")).decode("ascii")
+
+
+def _decode(value):
+    return json.loads(base64.b64decode(value).decode("utf-8"))
+
+
+def save_draw(pairs, event, directory=DRAWS_DIR):
+    """Enregistre le tirage dans un fichier JSON.
+
+    La personne tirée est encodée pour que l'organisateur ne découvre pas les
+    résultats par accident en ouvrant le fichier. Ce n'est pas un chiffrement :
+    quelqu'un qui veut vraiment tricher peut le décoder.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    now = datetime.now()
+    path = directory / f"tirage-{now:%Y-%m-%d_%H%M%S}.json"
+    record = {
+        "created_at": now.isoformat(timespec="seconds"),
+        "event": event,
+        "pairs": [
+            {"giver": {"name": g["name"], "email": g["email"]}, "receiver": _encode(r)}
+            for g, r in pairs
+        ],
+    }
+    path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
+def latest_draw(directory=DRAWS_DIR):
+    draws = sorted(directory.glob("tirage-*.json")) if directory.exists() else []
+    if not draws:
+        raise FileNotFoundError("Aucun tirage enregistré dans le dossier tirages/.")
+    return draws[-1]
+
+
+def load_draw(path):
+    """Renvoie (paires, event) d'un tirage enregistré."""
+    record = json.loads(path.read_text(encoding="utf-8"))
+    pairs = [(p["giver"], _decode(p["receiver"])) for p in record["pairs"]]
+    return pairs, record.get("event", {})
 
 
 def build_email(giver, receiver, event):
@@ -189,6 +236,14 @@ def main():
         "--preview", action="store_true",
         help="Génère preview.html avec un email d'exemple (noms fictifs)",
     )
+    parser.add_argument(
+        "--resend", metavar="NOM",
+        help="Renvoie son email à un participant à partir du tirage enregistré, sans refaire le tirage",
+    )
+    parser.add_argument(
+        "--draw", type=Path,
+        help="Fichier de tirage à utiliser avec --resend (défaut : le plus récent dans tirages/)",
+    )
     args = parser.parse_args()
 
     if args.preview:
@@ -203,6 +258,27 @@ def main():
         return
 
     load_env(ROOT / ".env")
+
+    if args.resend:
+        try:
+            draw_path = args.draw or latest_draw()
+            pairs, event = load_draw(draw_path)
+        except (FileNotFoundError, ValueError, KeyError) as e:
+            sys.exit(f"Impossible de lire le tirage : {e}")
+        matches = [(g, r) for g, r in pairs if g["name"].lower() == args.resend.strip().lower()]
+        if not matches:
+            names = ", ".join(g["name"] for g, _ in pairs)
+            sys.exit(f"« {args.resend} » ne fait pas partie de ce tirage. Participants : {names}")
+        giver, receiver = matches[0]
+        print(f"Tirage utilisé : {draw_path.name}")
+        try:
+            send_all([build_email(giver, receiver, event)], smtp_settings())
+        except ValueError as e:
+            sys.exit(str(e))
+        except smtplib.SMTPException as e:
+            sys.exit(f"Erreur d'envoi : {e}")
+        return
+
     try:
         config = load_config(args.config)
     except FileNotFoundError:
@@ -211,15 +287,20 @@ def main():
         sys.exit(f"Erreur dans la configuration : {e}")
 
     participants = config["participants"]
+    event = config.get("event", {})
     pairs = draw(participants)
-    messages = [build_email(giver, receiver, config.get("event", {})) for giver, receiver in pairs]
+    messages = [build_email(giver, receiver, event) for giver, receiver in pairs]
 
     print(f"Tirage effectué pour {len(participants)} participants.")
     if args.dry_run:
-        print("Mode test : aucun email envoyé. Destinataires prévus :")
+        print("Mode test : aucun email envoyé ni tirage enregistré. Destinataires prévus :")
         for msg in messages:
             print(f"  - {msg['To']}")
         return
+
+    # Enregistré avant l'envoi : si un envoi échoue, on peut renvoyer avec --resend.
+    draw_path = save_draw(pairs, event)
+    print(f"Tirage enregistré : tirages/{draw_path.name}")
 
     try:
         send_all(messages, smtp_settings())

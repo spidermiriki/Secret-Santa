@@ -1,7 +1,9 @@
 import random
+import tempfile
 import unittest
+from pathlib import Path
 
-from secret_santa import build_email, draw
+from secret_santa import build_email, draw, latest_draw, load_draw, save_draw
 
 
 class DrawTest(unittest.TestCase):
@@ -30,6 +32,35 @@ class EmailTest(unittest.TestCase):
         html_part = msg.get_body(preferencelist=("html",)).get_content()
         self.assertIn("&lt;Bob&gt;", html_part)
         self.assertNotIn("<Bob>", html_part)
+
+
+class SaveDrawTest(unittest.TestCase):
+    def test_saved_draw_can_be_reloaded_without_showing_receivers(self):
+        people = [
+            {"name": "Alice", "email": "alice@example.com"},
+            {"name": "Bérénice", "email": "berenice@example.com"},
+            {"name": "Chloé", "email": "chloe@example.com"},
+        ]
+        pairs = draw(people, random.Random(1))
+        event = {"title": "Secret Santa"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = save_draw(pairs, event, Path(tmp))
+            self.assertEqual(latest_draw(Path(tmp)), path)
+
+            # Chaque email n'apparaît qu'une fois en clair : côté « giver ».
+            content = path.read_text(encoding="utf-8")
+            for person in people:
+                self.assertEqual(content.count(person["email"]), 1)
+
+            loaded_pairs, loaded_event = load_draw(path)
+            self.assertEqual(loaded_pairs, pairs)
+            self.assertEqual(loaded_event, event)
+
+    def test_latest_draw_without_any_draw(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                latest_draw(Path(tmp))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 .env
 participants.json
 preview.html
+tirages/
 
 # Python
 __pycache__/
