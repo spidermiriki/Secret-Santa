@@ -2,6 +2,7 @@
 .env
 participants.json
 preview.html
+*.db
 
 # Python
 __pycache__/

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Rejoindre · {{ group.title }}{% endblock %}
+
+{% block content %}
+<section class="hero hero-small">
+  <p class="eyebrow">Tu es invité·e au</p>
+  <h1>{{ group.title }}</h1>
+  <p>
+    {% if group.budget %}Budget : <strong>{{ group.budget }}</strong>{% endif %}
+    {% if group.budget and group.date %} · {% endif %}
+    {% if group.date %}Échange : <strong>{{ group.date }}</strong>{% endif %}
+  </p>
+</section>
+
+{% if joined_name %}
+<div class="card card-center">
+  <div class="big-emoji">🎉</div>
+  <h2>C'est noté, {{ joined_name }} !</h2>
+  <p>Tu recevras le nom de ta personne par email au moment du tirage.</p>
+</div>
+{% elif is_open %}
+<form class="card" method="post">
+  {% if group.message %}<p class="quote">« {{ group.message }} »</p>{% endif %}
+  <label class="field">
+    <span>Ton prénom</span>
+    <input name="name" maxlength="60" required value="{{ form.get('name', '') }}" autocomplete="given-name">
+  </label>
+  <label class="field">
+    <span>Ton email</span>
+    <input name="email" type="email" maxlength="254" required value="{{ form.get('email', '') }}" autocomplete="email">
+  </label>
+  <button class="btn btn-primary btn-big" type="submit">Je participe 🎁</button>
+</form>
+{% else %}
+<div class="card card-center">
+  <div class="big-emoji">🔒</div>
+  <h2>Les inscriptions sont fermées</h2>
+  <p>Demande à l'organisateur de les rouvrir si tu veux participer.</p>
+</div>
+{% endif %}
+{% endblock %}

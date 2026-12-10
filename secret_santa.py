@@ -26,10 +26,12 @@ def load_env(path):
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-def load_config(path):
-    data = json.loads(path.read_text(encoding="utf-8"))
-    participants = data.get("participants", [])
+def is_valid_email(email):
+    local, _, domain = email.partition("@")
+    return bool(local) and "." in domain and " " not in email
 
+
+def validate_participants(participants):
     if len(participants) < 2:
         raise ValueError("Il faut au moins 2 participants.")
 
@@ -40,9 +42,13 @@ def load_config(path):
     if len(set(emails)) != len(emails):
         raise ValueError("Deux participants ont le même email.")
     for email in emails:
-        if "@" not in email:
+        if not is_valid_email(email):
             raise ValueError(f"Email invalide : {email}")
 
+
+def load_config(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    validate_participants(data.get("participants", []))
     return data
 
 
@@ -61,8 +67,9 @@ def draw(participants, rng=random):
     ]
 
 
-def build_email(giver, receiver, event):
-    title = event.get("title", "Secret Santa")
+def build_email(giver, receiver, event, note=None):
+    """Construit l'email envoyé à `giver`. `note` s'affiche en haut (ex. nouveau tirage)."""
+    title = event.get("title") or "Secret Santa"
     budget = event.get("budget")
     date = event.get("date")
     message = event.get("message")
@@ -78,6 +85,7 @@ def build_email(giver, receiver, event):
 
     text = "\n".join(
         [
+            *([note, ""] if note else []),
             f"Bonjour {giver['name']} !",
             "",
             f"Le tirage du {title} a été fait.",
@@ -98,6 +106,13 @@ def build_email(giver, receiver, event):
             + "<br>".join(details_html)
             + "</p>"
         )
+    note_block = ""
+    if note:
+        note_block = (
+            '<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;'
+            'background:#fff4d6;color:#7a5200;font-size:15px;">'
+            f"{html.escape(note)}</p>"
+        )
     message_block = ""
     if message:
         message_block = (
@@ -117,6 +132,7 @@ def build_email(giver, receiver, event):
           <h1 style="margin:12px 0 0;color:#ffffff;font-size:26px;font-weight:normal;letter-spacing:1px;">{html.escape(title)}</h1>
         </td></tr>
         <tr><td style="padding:32px 28px;text-align:center;">
+          {note_block}
           <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(giver['name'])}</strong> !</p>
           <p style="margin:16px 0 0;font-size:16px;color:#555;">Le tirage a été fait. Cette année, tu offres un cadeau à&nbsp;:</p>
           <div style="margin:24px auto 0;padding:24px 16px;border:3px dashed #1f6b3a;border-radius:14px;background:#eef7f0;">
@@ -156,16 +172,19 @@ def smtp_settings():
     }
 
 
-def send_all(messages, settings):
+def open_smtp(settings):
     context = ssl.create_default_context()
     if settings["port"] == 465:
-        server = smtplib.SMTP_SSL(settings["host"], settings["port"], context=context)
+        server = smtplib.SMTP_SSL(settings["host"], settings["port"], context=context, timeout=30)
     else:
-        server = smtplib.SMTP(settings["host"], settings["port"])
+        server = smtplib.SMTP(settings["host"], settings["port"], timeout=30)
         server.starttls(context=context)
+    server.login(settings["user"], settings["password"])
+    return server
 
-    with server:
-        server.login(settings["user"], settings["password"])
+
+def send_all(messages, settings):
+    with open_smtp(settings) as server:
         for msg in messages:
             msg["From"] = f"{settings['sender_name']} <{settings['user']}>"
             server.send_message(msg)
