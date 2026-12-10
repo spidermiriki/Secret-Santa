@@ -74,6 +74,15 @@ Le site permet d'organiser un Secret Santa sans rien installer côté participan
 - il garde un **lien de gestion secret** (aucun compte à créer) pour voir et retirer des inscrits, corriger un email, fermer ou rouvrir les inscriptions, lancer le tirage, renvoyer l'email d'un participant ou refaire le tirage ;
 - l'organisateur ne voit jamais les résultats.
 
+### Wishlists
+
+- Chacun peut écrire sa wishlist (texte libre) en s'inscrivant.
+- L'email du tirage contient la wishlist de la personne piochée. Si elle n'en a pas, l'email le dit et précise qu'elle va recevoir un lien pour en faire une.
+- Chaque participant reçoit dans son email un lien personnel pour faire (ou modifier) sa wishlist. Dès qu'il l'enregistre après le tirage, son Père Noël secret reçoit un nouvel email avec son nom et sa wishlist.
+- Une personne déjà inscrite qui repasse par le lien d'invitation reçoit son lien de wishlist par email (il n'est jamais affiché sur la page).
+
+Dans le script en terminal, la wishlist est un champ `wishlist` facultatif de `participants.json`, recopié dans l'email du tirage.
+
 Les emails partent de l'adresse configurée dans `.env`. Les groupes sont stockés dans une base SQLite (`secret_santa.db`, ignorée par git).
 
 ### Lancer le site en local

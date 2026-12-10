@@ -19,6 +19,13 @@
   <div class="big-icon">{{ icon("check") }}</div>
   <h2>C'est noté, {{ joined_name }} !</h2>
   <p>Tu recevras le nom de ta personne par email au moment du tirage.</p>
+  <p class="hint">Pour faire ou modifier ta wishlist plus tard, repasse par ce lien avec ton email : on t'enverra ton lien personnel.</p>
+</div>
+{% elif already %}
+<div class="card card-center">
+  <div class="big-icon">{{ icon("mail") }}</div>
+  <h2>Tu es déjà inscrit·e</h2>
+  <p>Tu fais déjà partie de ce Secret Santa. On vient de t'envoyer un email avec ton lien personnel pour faire ta wishlist, ou la modifier si tu en as déjà une.</p>
 </div>
 {% elif is_open %}
 <form class="card" method="post">
@@ -31,6 +38,11 @@
     <span>Ton email</span>
     <input name="email" type="email" maxlength="254" required value="{{ form.get('email', '') }}" autocomplete="email">
   </label>
+  <label class="field">
+    <span>Ta wishlist <em>facultatif</em></span>
+    <textarea name="wishlist" maxlength="2000" rows="4" placeholder="Des idées de cadeaux qui te feraient plaisir, une par ligne">{{ form.get('wishlist', '') }}</textarea>
+  </label>
+  <p class="hint">Tu pourras aussi la faire plus tard : si tu n'en as pas, tu recevras un lien pour la remplir au moment du tirage.</p>
   <button class="btn btn-primary btn-big" type="submit">{{ icon("gift") }} Je participe</button>
 </form>
 {% else %}

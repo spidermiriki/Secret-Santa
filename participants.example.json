@@ -6,8 +6,8 @@
     "message": "Pense à bien emballer ton cadeau !"
   },
   "participants": [
-    { "name": "Alice", "email": "alice@example.com" },
+    { "name": "Alice", "email": "alice@example.com", "wishlist": "Un livre de cuisine\nDes chaussettes de Noël" },
     { "name": "Bob", "email": "bob@example.com" },
-    { "name": "Chloé", "email": "chloe@example.com" }
+    { "name": "Chloé", "email": "chloe@example.com", "wishlist": "Une plante verte" }
   ]
 }

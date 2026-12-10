@@ -29,9 +29,18 @@ CREATE TABLE IF NOT EXISTS participants (
     name        TEXT NOT NULL,
     email       TEXT NOT NULL,
     receiver_id INTEGER REFERENCES participants(id) ON DELETE SET NULL,
+    wishlist    TEXT NOT NULL DEFAULT '',
+    wishlist_token TEXT UNIQUE,
     UNIQUE (group_id, email)
 );
 """
+
+# Colonnes ajoutées après la première mise en ligne : on les crée si une base
+# existante ne les a pas encore.
+MIGRATIONS = {
+    "wishlist": "TEXT NOT NULL DEFAULT ''",
+    "wishlist_token": "TEXT",
+}
 
 POSTGRES_SCHEMA = SQLITE_SCHEMA.replace("INTEGER PRIMARY KEY", "SERIAL PRIMARY KEY")
 
@@ -83,6 +92,22 @@ def init_db(db):
     for statement in schema.split(";"):
         if statement.strip():
             db.execute(statement)
+
+    if db.is_postgres:
+        existing = {
+            row["column_name"]
+            for row in db.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'participants'"
+            ).fetchall()
+        }
+    else:
+        existing = {row["name"] for row in db.execute("PRAGMA table_info(participants)").fetchall()}
+    for column, definition in MIGRATIONS.items():
+        if column not in existing:
+            db.execute(f"ALTER TABLE participants ADD COLUMN {column} {definition}")
+    db.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS participants_wishlist_token ON participants (wishlist_token)"
+    )
     db.commit()
 
 
@@ -121,10 +146,42 @@ def get_participant(db, group_id, participant_id):
     ).fetchone()
 
 
-def add_participant(db, group_id, name, email):
+def add_participant(db, group_id, name, email, wishlist=""):
     db.execute(
-        "INSERT INTO participants (group_id, name, email) VALUES (?, ?, ?)",
-        (group_id, name.strip(), email.strip().lower()),
+        "INSERT INTO participants (group_id, name, email, wishlist, wishlist_token) VALUES (?, ?, ?, ?, ?)",
+        (group_id, name.strip(), email.strip().lower(), wishlist.strip(), secrets.token_urlsafe(18)),
+    )
+    db.commit()
+
+
+def ensure_wishlist_tokens(db, group_id):
+    """Donne un lien de wishlist aux participants créés avant l'arrivée des wishlists."""
+    rows = db.execute(
+        "SELECT id FROM participants WHERE group_id = ? AND wishlist_token IS NULL", (group_id,)
+    ).fetchall()
+    for row in rows:
+        db.execute(
+            "UPDATE participants SET wishlist_token = ? WHERE id = ?",
+            (secrets.token_urlsafe(18), row["id"]),
+        )
+    if rows:
+        db.commit()
+
+
+def participant_by_wishlist_token(db, token):
+    return db.execute("SELECT * FROM participants WHERE wishlist_token = ?", (token,)).fetchone()
+
+
+def giver_of(db, group_id, participant_id):
+    """Le participant qui a pioché `participant_id`, ou None."""
+    return db.execute(
+        "SELECT * FROM participants WHERE group_id = ? AND receiver_id = ?", (group_id, participant_id)
+    ).fetchone()
+
+
+def update_wishlist(db, participant_id, wishlist):
+    db.execute(
+        "UPDATE participants SET wishlist = ? WHERE id = ?", (wishlist.strip(), participant_id)
     )
     db.commit()
 

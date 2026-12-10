@@ -12,6 +12,8 @@ import database as db
 from secret_santa import (
     ROOT,
     build_email,
+    build_wishlist_email,
+    build_wishlist_link_email,
     draw,
     is_valid_email,
     load_env,
@@ -22,6 +24,7 @@ from secret_santa import (
 MAX_PARTICIPANTS = 50
 MAX_NAME_LENGTH = 60
 MAX_EMAIL_LENGTH = 254
+MAX_WISHLIST_LENGTH = 2000
 REDRAW_NOTE = (
     "Le tirage a été refait : oublie la personne de ton email précédent, "
     "voici ta nouvelle personne."
@@ -124,9 +127,17 @@ def deliver(messages):
     return failed
 
 
+def wishlist_url(person):
+    return url_for("wishlist", token=person["wishlist_token"], _external=True)
+
+
+def draw_email(person, receiver, group, note=None):
+    return build_email(dict(person), dict(receiver), event_of(group), note, wishlist_url(person))
+
+
 def send_draw_emails(group, people, note=None):
     by_id = {p["id"]: p for p in people}
-    messages = [build_email(p, by_id[p["receiver_id"]], event_of(group), note) for p in people]
+    messages = [draw_email(p, by_id[p["receiver_id"]], group, note) for p in people]
     try:
         failed = deliver(messages)
     except (ValueError, OSError, smtplib.SMTPException):
@@ -296,6 +307,7 @@ def run_draw(token):
     is_redraw = bool(group["drawn_at"])
     pairs = draw(people)
     db.save_draw(conn, group["id"], [(giver["id"], receiver["id"]) for giver, receiver in pairs])
+    db.ensure_wishlist_tokens(conn, group["id"])
     send_draw_emails(group, db.participants(conn, group["id"]), REDRAW_NOTE if is_redraw else None)
     return redirect(url_for("manage", token=token))
 
@@ -310,9 +322,11 @@ def resend(token, pid):
         flash("Il faut d'abord faire le tirage avec la liste actuelle.", "error")
         return redirect(url_for("manage", token=token))
 
+    db.ensure_wishlist_tokens(conn, group["id"])
+    person = db.get_participant(conn, group["id"], pid)
     receiver = db.get_participant(conn, group["id"], person["receiver_id"])
     try:
-        failed = deliver([build_email(person, receiver, event_of(group))])
+        failed = deliver([draw_email(person, receiver, group)])
     except (ValueError, OSError, smtplib.SMTPException):
         app.logger.exception("Échec du renvoi")
         failed = [person["email"]]
@@ -333,12 +347,28 @@ def join(token):
     if request.method == "POST" and is_open:
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
+        wishlist = request.form.get("wishlist", "").strip()
+
+        # Déjà inscrit·e : on envoie son lien de wishlist à son adresse, sans
+        # l'afficher ici (sinon n'importe qui pourrait modifier la wishlist d'un autre).
+        existing = next((p for p in people if p["email"] == email.lower()), None)
+        if existing:
+            db.ensure_wishlist_tokens(conn, group["id"])
+            existing = db.get_participant(conn, group["id"], existing["id"])
+            try:
+                deliver([build_wishlist_link_email(dict(existing), event_of(group), wishlist_url(existing))])
+            except (ValueError, OSError, smtplib.SMTPException):
+                app.logger.exception("Échec de l'envoi du lien de wishlist")
+            return render_template("join.html", group=group, already=True)
+
         error = check_participant(name, email, people)
+        if not error and len(wishlist) > MAX_WISHLIST_LENGTH:
+            error = f"La wishlist ne doit pas dépasser {MAX_WISHLIST_LENGTH} caractères."
         if error:
             flash(error, "error")
             return render_template("join.html", group=group, is_open=True, form=request.form), 400
         try:
-            db.add_participant(conn, group["id"], name, email)
+            db.add_participant(conn, group["id"], name, email, wishlist)
         except db.IntegrityError:
             conn.rollback()
             flash(f"L'email {email} est déjà inscrit.", "error")
@@ -346,6 +376,43 @@ def join(token):
         return render_template("join.html", group=group, joined_name=name)
 
     return render_template("join.html", group=group, is_open=is_open, form={})
+
+
+@app.route("/wishlist/<token>", methods=["GET", "POST"])
+def wishlist(token):
+    conn = get_db()
+    person = db.participant_by_wishlist_token(conn, token) or abort(404)
+    group = db.get_group(conn, person["group_id"])
+
+    if request.method == "POST":
+        text = request.form.get("wishlist", "").strip()
+        if len(text) > MAX_WISHLIST_LENGTH:
+            flash(f"La wishlist ne doit pas dépasser {MAX_WISHLIST_LENGTH} caractères.", "error")
+            return render_template("wishlist.html", group=group, person=person, text=text), 400
+
+        changed = text != person["wishlist"]
+        db.update_wishlist(conn, person["id"], text)
+        person = db.participant_by_wishlist_token(conn, token)
+
+        # Après le tirage, la personne qui l'a piochée reçoit la nouvelle wishlist.
+        giver = db.giver_of(conn, group["id"], person["id"]) if group["drawn_at"] else None
+        if giver and changed and text:
+            try:
+                failed = deliver([build_wishlist_email(dict(giver), dict(person), event_of(group))])
+            except (ValueError, OSError, smtplib.SMTPException):
+                app.logger.exception("Échec de l'envoi de la wishlist")
+                failed = [giver["email"]]
+            if failed:
+                flash("Ta wishlist est enregistrée, mais l'email n'a pas pu partir. Réessaie plus tard.", "error")
+            else:
+                flash("Ta wishlist est enregistrée et ton Père Noël secret l'a reçue par email.", "success")
+        elif changed:
+            flash("Ta wishlist est enregistrée. Elle sera envoyée avec le tirage.", "success")
+        else:
+            flash("Ta wishlist est enregistrée.", "success")
+        return redirect(url_for("wishlist", token=token))
+
+    return render_template("wishlist.html", group=group, person=person, text=person["wishlist"])
 
 
 @app.errorhandler(404)

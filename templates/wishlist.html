@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block title %}Ma wishlist · {{ group.title }}{% endblock %}
+
+{% block content %}
+<section class="hero hero-small">
+  <p class="eyebrow">{{ group.title }}</p>
+  <h1>Ma wishlist</h1>
+  <p>Bonjour <strong>{{ person.name }}</strong> ! Écris ici les idées de cadeaux qui te feraient plaisir.</p>
+</section>
+
+<form class="card" method="post">
+  <h2>{{ icon("gift") }} Mes idées de cadeaux</h2>
+  <label class="field">
+    <span class="sr-only">Ma wishlist</span>
+    <textarea name="wishlist" maxlength="2000" rows="8" placeholder="Une idée par ligne : un livre, un jeu, une couleur préférée, une taille de vêtement…">{{ text }}</textarea>
+  </label>
+  <p class="hint">
+    {% if group.drawn_at %}
+      Le tirage est déjà fait : dès que tu enregistres, ton Père Noël secret reçoit ta wishlist par email.
+    {% else %}
+      Ta wishlist sera envoyée à ton Père Noël secret au moment du tirage.
+    {% endif %}
+  </p>
+  <button class="btn btn-primary btn-big" type="submit">{{ icon("check") }} Enregistrer ma wishlist</button>
+</form>
+{% endblock %}

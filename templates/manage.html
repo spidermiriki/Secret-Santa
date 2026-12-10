@@ -41,7 +41,10 @@
   <ul class="people">
     {% for p in people %}
     <li class="person">
-      <div class="person-name">{{ p.name }}</div>
+      <div class="person-name">
+        {{ p.name }}
+        <span class="badge badge-wish {{ 'badge-on' if p.wishlist else 'badge-off' }}">{{ 'Wishlist' if p.wishlist else 'Pas de wishlist' }}</span>
+      </div>
       <form method="post" action="{{ url_for('change_email', token=group.admin_token, pid=p.id) }}" class="person-email">
         <input name="email" type="email" value="{{ p.email }}" maxlength="254" aria-label="Email de {{ p.name }}" required>
         <button class="btn btn-small btn-ghost" type="submit">Modifier</button>

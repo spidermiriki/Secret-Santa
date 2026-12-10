@@ -127,6 +127,84 @@ class WebTest(unittest.TestCase):
                          data={"name": "Extra", "email": "extra@example.com"})
         self.assertEqual(len(self.people(group)), web.MAX_PARTICIPANTS)
 
+    # --- Wishlists -----------------------------------------------------------
+
+    def html_of(self, msg):
+        return msg.get_body(preferencelist=("html",)).get_content()
+
+    def sent_to(self, email):
+        return [m for m in self.sent if m["To"] == email]
+
+    def wishlist_link(self, msg):
+        return re.search(r"https?://[^\s\"<]+/wishlist/[\w-]+", self.html_of(msg)).group(0)
+
+    def test_join_with_wishlist_and_draw_emails(self):
+        token, group = self.create_group([("Alice", "a@example.com")])
+        invite = f"/rejoindre/{group['invite_token']}"
+        self.client.post(invite, data={"name": "Bob", "email": "b@example.com",
+                                       "wishlist": "Un livre\n<Des chaussettes>"})
+        self.client.post(f"/gerer/{token}/tirage")
+
+        # Alice a pioché Bob (2 participants) : elle reçoit sa wishlist.
+        alice_mail = self.html_of(self.sent_to("a@example.com")[0])
+        self.assertIn("Un livre<br>&lt;Des chaussettes&gt;", alice_mail)
+        # Alice n'a pas de wishlist : elle reçoit le lien pour en faire une.
+        self.assertIn("Faire ma wishlist", alice_mail)
+
+        # Bob a pioché Alice, qui n'a pas de wishlist.
+        bob_mail = self.html_of(self.sent_to("b@example.com")[0])
+        self.assertIn("n&#x27;a pas mis de wishlist", bob_mail)
+        self.assertIn("tu recevras un mail avec sa wishlist", bob_mail)
+        self.assertIn("Modifier ma wishlist", bob_mail)
+
+        page = self.client.get(f"/gerer/{token}").get_data(as_text=True)
+        self.assertIn("Pas de wishlist", page)
+
+    def test_wishlist_after_draw_is_sent_to_giver(self):
+        token, group = self.create_group()
+        self.client.post(f"/gerer/{token}/tirage")
+        link = self.wishlist_link(self.sent_to("alice@example.com")[0])
+        path = link[link.index("/wishlist/"):]
+        self.assertIn("Ma wishlist", self.client.get(path).get_data(as_text=True))
+
+        self.sent.clear()
+        response = self.client.post(path, data={"wishlist": "Une plante verte"}, follow_redirects=True)
+        self.assertIn("ton Père Noël secret l&#39;a reçue", response.get_data(as_text=True))
+        # Avec 2 participants, c'est Bob qui a pioché Alice.
+        self.assertEqual([m["To"] for m in self.sent], ["bob@example.com"])
+        self.assertEqual(self.sent[0]["Subject"], "Noël en famille : la wishlist de Alice")
+        self.assertIn("Une plante verte", self.html_of(self.sent[0]))
+
+        # Enregistrer sans rien changer n'envoie pas de nouvel email.
+        self.sent.clear()
+        self.client.post(path, data={"wishlist": "Une plante verte"})
+        self.assertEqual(self.sent, [])
+
+    def test_wishlist_before_draw_sends_nothing(self):
+        token, group = self.create_group()
+        self.client.post(f"/rejoindre/{group['invite_token']}", data={"name": "Chloé", "email": "c@example.com"})
+        chloe = [p for p in self.people(group) if p["name"] == "Chloé"][0]
+        self.client.post(f"/wishlist/{chloe['wishlist_token']}", data={"wishlist": "Du thé"})
+        self.assertEqual(self.sent, [])
+        self.assertEqual([p for p in self.people(group) if p["name"] == "Chloé"][0]["wishlist"], "Du thé")
+
+    def test_already_registered_gets_wishlist_link_by_email(self):
+        token, group = self.create_group()
+        response = self.client.post(f"/rejoindre/{group['invite_token']}",
+                                    data={"name": "Quelqu'un", "email": "ALICE@example.com"})
+        page = response.get_data(as_text=True)
+        self.assertIn("Tu es déjà inscrit·e", page)
+        self.assertNotIn("/wishlist/", page)  # le lien n'est jamais affiché sur la page
+        self.assertNotIn("Alice", page)       # ni le prénom lié à l'email
+        self.assertEqual(len(self.people(group)), 2)
+
+        self.assertEqual([m["To"] for m in self.sent], ["alice@example.com"])
+        self.assertIn("Faire ma wishlist", self.html_of(self.sent[0]))
+        self.wishlist_link(self.sent[0])
+
+    def test_unknown_wishlist_token_is_404(self):
+        self.assertEqual(self.client.get("/wishlist/inconnu").status_code, 404)
+
     def test_donation_button_only_with_url(self):
         with mock.patch.dict(os.environ, {"DONATION_URL": ""}):
             self.assertNotIn("ko-fi", self.client.get("/").get_data(as_text=True).lower())

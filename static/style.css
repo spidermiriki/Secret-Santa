@@ -196,7 +196,7 @@ body {
 }
 .hero p { max-width: 520px; margin: 10px auto 0; color: var(--cream); font-size: 1.08rem; }
 .hero-small h1 { font-size: clamp(2.2rem, 9vw, 3.4rem); }
-.eyebrow { margin: 0 !important; color: var(--muted) !important; text-transform: uppercase; letter-spacing: 2px; font-size: 0.85rem !important; }
+.eyebrow { margin: 0 auto !important; color: var(--muted) !important; text-transform: uppercase; letter-spacing: 2px; font-size: 0.85rem !important; }
 
 /* Carte avec liseré rouge ondulé en haut et en bas */
 .card {
@@ -266,6 +266,15 @@ body {
 }
 .big-icon .icon { width: 32px; height: 32px; }
 .hint { color: var(--muted); font-size: 0.95rem; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.badge-wish { margin-left: 8px; vertical-align: 2px; }
 .empty { color: var(--muted); font-style: italic; }
 .quote { font-style: italic; color: var(--gold); }
 .count { float: right; font-size: 0.95rem; font-weight: 600; color: var(--muted); }
