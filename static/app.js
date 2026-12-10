@@ -32,9 +32,10 @@
   var copySource = document.querySelector("[data-copy-source]");
   if (copyButton && copySource) {
     copyButton.addEventListener("click", function () {
+      var label = copyButton.querySelector("span") || copyButton;
       var done = function () {
-        copyButton.textContent = "Copié ✓";
-        setTimeout(function () { copyButton.textContent = "Copier"; }, 2000);
+        label.textContent = "Copié !";
+        setTimeout(function () { label.textContent = "Copier"; }, 2000);
       };
       if (navigator.clipboard) {
         navigator.clipboard.writeText(copySource.value).then(done, function () {

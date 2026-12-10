@@ -1,4 +1,4 @@
-# 🎅 Secret Santa
+# Secret Santa
 
 Petit script qui fait le tirage au sort d'un Secret Santa et envoie à chaque participant, par email, le nom de la personne à qui il doit offrir un cadeau.
 

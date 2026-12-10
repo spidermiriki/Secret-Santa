@@ -3,7 +3,6 @@
 (function () {
   "use strict";
 
-  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var skyCanvas = document.getElementById("sky");
   var snowCanvas = document.getElementById("snow");
   if (!skyCanvas || !snowCanvas) return;
@@ -262,10 +261,6 @@
     placeLamps();
     resizeSky();
     resizeSnow();
-    if (reduceMotion) {
-      drawSky(0);
-      drawSnow(0, 0);
-    }
   }
 
   if (!initSky()) {
@@ -279,8 +274,6 @@
     resizeTimer = setTimeout(resize, 150);
   });
   resize();
-
-  if (reduceMotion) return;
 
   var last = performance.now();
   var lastSky = 0;

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
 
 {% block content %}
 <section class="hero">
@@ -7,7 +8,7 @@
 </section>
 
 <form class="card" method="post" action="{{ url_for('create') }}">
-  <h2>🎄 L'événement</h2>
+  <h2>{{ icon("tree") }} L'événement</h2>
   <div class="grid">
     <label class="field field-wide">
       <span>Nom du Secret Santa</span>
@@ -27,7 +28,7 @@
     </label>
   </div>
 
-  <h2>🎁 Les participants</h2>
+  <h2>{{ icon("gift") }} Les participants</h2>
   <p class="hint">Ajoute-les ici, ou laisse vide : tu pourras aussi partager un lien pour que chacun s'inscrive lui-même.</p>
   <div class="rows" data-rows>
     {% for row in rows %}
@@ -40,13 +41,13 @@
   </div>
   <button type="button" class="btn btn-ghost" data-add-row>+ Ajouter un participant</button>
 
-  <h2>✉️ Toi, l'organisateur</h2>
+  <h2>{{ icon("mail") }} Toi, l'organisateur</h2>
   <label class="field">
     <span>Ton email <em>facultatif</em></span>
     <input name="organizer_email" type="email" maxlength="254" placeholder="Pour recevoir tes liens de gestion" value="{{ form.get('organizer_email', '') }}">
   </label>
 
-  <button class="btn btn-primary btn-big" type="submit">Créer mon Secret Santa ✨</button>
+  <button class="btn btn-primary btn-big" type="submit">{{ icon("sparkles") }} Créer mon Secret Santa</button>
 </form>
 
 <section class="steps">

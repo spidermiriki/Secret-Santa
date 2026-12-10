@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
 
 {% block title %}Gérer · {{ group.title }}{% endblock %}
 
@@ -13,15 +14,15 @@
 </section>
 
 <div class="card card-warning">
-  <p>🔒 <strong>Ajoute cette page à tes favoris.</strong> Son adresse est secrète : c'est le seul moyen de gérer ton groupe. Ne la partage pas.</p>
+  <p>{{ icon("lock") }} <strong>Ajoute cette page à tes favoris.</strong> Son adresse est secrète : c'est le seul moyen de gérer ton groupe. Ne la partage pas.</p>
 </div>
 
 <div class="card">
-  <h2>🔗 Lien d'invitation</h2>
+  <h2>{{ icon("link") }} Lien d'invitation</h2>
   <p class="hint">À partager aux participants pour qu'ils s'inscrivent eux-mêmes.</p>
   <div class="copy">
     <input value="{{ invite_url }}" readonly aria-label="Lien d'invitation" data-copy-source>
-    <button type="button" class="btn btn-ghost" data-copy>Copier</button>
+    <button type="button" class="btn btn-ghost" data-copy>{{ icon("copy") }} <span>Copier</span></button>
   </div>
   <form method="post" action="{{ url_for('toggle_registrations', token=group.admin_token) }}" class="inline">
     <span class="badge {{ 'badge-on' if group.registrations_open else 'badge-off' }}">
@@ -34,7 +35,7 @@
 </div>
 
 <div class="card">
-  <h2>🎁 Participants <span class="count">{{ people|length }} / {{ max_participants }}</span></h2>
+  <h2>{{ icon("gift") }} Participants <span class="count">{{ people|length }} / {{ max_participants }}</span></h2>
 
   {% if people %}
   <ul class="people">
@@ -74,15 +75,15 @@
 
 <div class="card card-draw">
   {% if not group.drawn_at %}
-    <h2>✨ Le tirage</h2>
+    <h2>{{ icon("sparkles") }} Le tirage</h2>
     <p>Quand tout le monde est inscrit, lance le tirage : chacun recevra par email le nom de sa personne. Tu ne verras pas les résultats, la surprise reste entière.</p>
     <form method="post" action="{{ url_for('run_draw', token=group.admin_token) }}"
           data-confirm="Lancer le tirage et envoyer les emails à {{ people|length }} participants ?">
-      <button class="btn btn-primary btn-big" type="submit" {{ 'disabled' if people|length < 2 }}>🎅 Lancer le tirage</button>
+      <button class="btn btn-primary btn-big" type="submit" {{ 'disabled' if people|length < 2 }}>{{ icon("hat") }} Lancer le tirage</button>
     </form>
     {% if people|length < 2 %}<p class="hint">Il faut au moins 2 participants.</p>{% endif %}
   {% else %}
-    <h2>✅ Tirage effectué</h2>
+    <h2>{{ icon("check") }} Tirage effectué</h2>
     {% if stale %}
       <p class="flash flash-error">La liste a changé depuis le tirage. Refais le tirage pour que tout le monde ait une personne.</p>
     {% else %}
@@ -90,7 +91,7 @@
     {% endif %}
     <form method="post" action="{{ url_for('run_draw', token=group.admin_token) }}"
           data-confirm="Refaire le tirage ? Tout le monde recevra une nouvelle personne par email.">
-      <button class="btn {{ 'btn-primary' if stale else 'btn-danger' }}" type="submit" {{ 'disabled' if people|length < 2 }}>🔄 Refaire le tirage</button>
+      <button class="btn {{ 'btn-primary' if stale else 'btn-danger' }}" type="submit" {{ 'disabled' if people|length < 2 }}>{{ icon("refresh") }} Refaire le tirage</button>
     </form>
   {% endif %}
 </div>

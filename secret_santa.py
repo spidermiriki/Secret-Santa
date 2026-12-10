@@ -128,22 +128,21 @@ def build_email(giver, receiver, event, note=None):
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,0.08);">
         <tr><td style="background:#b3202a;padding:28px 24px;text-align:center;">
-          <div style="font-size:40px;line-height:1;">🎄🎁🎄</div>
-          <h1 style="margin:12px 0 0;color:#ffffff;font-size:26px;font-weight:normal;letter-spacing:1px;">{html.escape(title)}</h1>
+          <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:normal;letter-spacing:1px;">{html.escape(title)}</h1>
         </td></tr>
         <tr><td style="padding:32px 28px;text-align:center;">
           {note_block}
           <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(giver['name'])}</strong> !</p>
           <p style="margin:16px 0 0;font-size:16px;color:#555;">Le tirage a été fait. Cette année, tu offres un cadeau à&nbsp;:</p>
           <div style="margin:24px auto 0;padding:24px 16px;border:3px dashed #1f6b3a;border-radius:14px;background:#eef7f0;">
-            <div style="font-size:14px;color:#1f6b3a;text-transform:uppercase;letter-spacing:3px;">✨ Ta personne ✨</div>
+            <div style="font-size:14px;color:#1f6b3a;text-transform:uppercase;letter-spacing:3px;">Ta personne</div>
             <div style="margin-top:10px;font-size:40px;font-weight:bold;color:#b3202a;line-height:1.2;">{html.escape(receiver['name'])}</div>
           </div>
           {details_block}
           {message_block}
-          <p style="margin:28px 0 0;font-size:14px;color:#888;font-style:italic;">🤫 Chut... c'est un secret, ne le dis à personne !</p>
+          <p style="margin:28px 0 0;font-size:14px;color:#888;font-style:italic;">Chut... c'est un secret, ne le dis à personne !</p>
         </td></tr>
-        <tr><td style="background:#1f6b3a;padding:14px;text-align:center;color:#ffffff;font-size:13px;">Joyeuses fêtes ! ❄️</td></tr>
+        <tr><td style="background:#1f6b3a;padding:14px;text-align:center;color:#ffffff;font-size:13px;">Joyeuses fêtes !</td></tr>
       </table>
     </td></tr>
   </table>
@@ -152,7 +151,7 @@ def build_email(giver, receiver, event, note=None):
 """
 
     msg = EmailMessage()
-    msg["Subject"] = f"🎅 {title} : découvre ta personne !"
+    msg["Subject"] = f"{title} : découvre ta personne !"
     msg["To"] = giver["email"]
     msg.set_content(text)
     msg.add_alternative(body, subtype="html")
@@ -188,7 +187,7 @@ def send_all(messages, settings):
         for msg in messages:
             msg["From"] = f"{settings['sender_name']} <{settings['user']}>"
             server.send_message(msg)
-            print(f"  ✓ Email envoyé à {msg['To']}")
+            print(f"  Email envoyé à {msg['To']}")
 
 
 def main():
@@ -246,7 +245,7 @@ def main():
         sys.exit(str(e))
     except smtplib.SMTPException as e:
         sys.exit(f"Erreur d'envoi : {e}")
-    print("Tous les emails ont été envoyés. Joyeux Noël ! 🎄")
+    print("Tous les emails ont été envoyés. Joyeux Noël !")
 
 
 if __name__ == "__main__":

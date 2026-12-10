@@ -23,7 +23,7 @@ MAX_PARTICIPANTS = 50
 MAX_NAME_LENGTH = 60
 MAX_EMAIL_LENGTH = 254
 REDRAW_NOTE = (
-    "⚠️ Le tirage a été refait : oublie la personne de ton email précédent, "
+    "Le tirage a été refait : oublie la personne de ton email précédent, "
     "voici ta nouvelle personne."
 )
 
@@ -117,14 +117,14 @@ def send_draw_emails(group, people, note=None):
     if failed:
         flash(f"Tirage enregistré, mais ces emails ont échoué : {', '.join(failed)}.", "error")
     else:
-        flash(f"🎁 Tirage effectué ! {len(messages)} emails envoyés.", "success")
+        flash(f"Tirage effectué ! {len(messages)} emails envoyés.", "success")
 
 
 def send_admin_links(group, email):
     manage_url = url_for("manage", token=group["admin_token"], _external=True)
     invite_url = url_for("join", token=group["invite_token"], _external=True)
     msg = EmailMessage()
-    msg["Subject"] = f"🎅 {group['title']} : tes liens d'organisateur"
+    msg["Subject"] = f"{group['title']} : tes liens d'organisateur"
     msg["To"] = email
     msg.set_content(
         f"Ton groupe « {group['title']} » est créé !\n\n"

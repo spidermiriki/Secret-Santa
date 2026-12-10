@@ -50,14 +50,13 @@ body {
   height: 100%;
 }
 
+/* Le traîneau part hors de l'écran à gauche, sort complètement à droite,
+   puis repart 2 secondes plus tard (la fin de l'animation est une pause). */
 .sleigh-track {
   position: absolute;
   top: 12vh;
   left: 0;
-  width: 100%;
-  animation: fly 30s linear infinite;
-  animation-delay: 2s;
-  transform: translateX(-40vw);
+  animation: fly 18s linear 2s infinite backwards;
 }
 
 .sleigh {
@@ -87,10 +86,23 @@ body {
   opacity: 0.8;
 }
 
+/* Les % se rapportent à la largeur du traîneau : -150 % le cache entièrement
+   à gauche, 100vw + 50 % le fait sortir entièrement à droite, traînée comprise. */
 @keyframes fly {
-  0%   { transform: translate(-40vw, 0); }
-  55%  { transform: translate(110vw, -6vh); }
-  100% { transform: translate(110vw, -6vh); }
+  0%     { transform: translate(-150%, 0); }
+  88.89% { transform: translate(calc(100vw + 50%), -6vh); }   /* 16 s de vol */
+  100%   { transform: translate(calc(100vw + 50%), -6vh); }   /* 2 s de pause */
+}
+
+/* Sur téléphone l'écran est étroit : vol plus court (9 s) pour garder la même allure. */
+@keyframes fly-short {
+  0%     { transform: translate(-150%, 0); }
+  81.82% { transform: translate(calc(100vw + 50%), -4vh); }   /* 9 s de vol */
+  100%   { transform: translate(calc(100vw + 50%), -4vh); }   /* 2 s de pause */
+}
+
+@media (max-width: 639px) {
+  .sleigh-track { animation: fly-short 11s linear 2s infinite backwards; }
 }
 
 @keyframes bob {
@@ -200,7 +212,33 @@ body {
 .card-warning p { margin: 0; }
 .card-draw { text-align: center; }
 
-.big-emoji { font-size: 3.2rem; line-height: 1; margin-bottom: 8px; }
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+.card h2 .icon, .card-warning .icon { color: var(--gold); }
+.brand .icon { width: 1em; height: 1em; vertical-align: -0.12em; }
+.garland p .icon { width: 1em; height: 1em; vertical-align: -0.15em; }
+
+.big-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 0 24px rgba(212, 33, 61, 0.55);
+}
+.big-icon .icon { width: 32px; height: 32px; }
 .hint { color: var(--muted); font-size: 0.95rem; }
 .empty { color: var(--muted); font-style: italic; }
 .quote { font-style: italic; color: var(--gold); }
@@ -367,7 +405,5 @@ textarea { resize: vertical; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sleigh-track { animation: none; transform: translate(62vw, 0); }
-  .sleigh { animation: none; }
   .btn { transition: none; }
 }
