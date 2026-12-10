@@ -54,7 +54,16 @@ python secret_santa.py --dry-run
 
 # Faire le tirage et envoyer les emails
 python secret_santa.py
+
+# Renvoyer son email à un participant (ex. email perdu), sans refaire le tirage
+python secret_santa.py --resend Alice
 ```
+
+## Enregistrement du tirage
+
+Chaque tirage est enregistré dans le dossier `tirages/` avant l'envoi des emails. Si un email se perd ou si un envoi échoue, `--resend NOM` renvoie l'email de cette personne à partir du dernier tirage (ou d'un tirage précis avec `--draw tirages/tirage-....json`).
+
+Dans ce fichier, le nom de la personne tirée est encodé pour que l'organisateur ne découvre pas les résultats par accident en l'ouvrant. Ce n'est pas un chiffrement : quelqu'un qui veut vraiment tricher peut le décoder. Le dossier `tirages/` n'est jamais envoyé sur GitHub.
 
 ## Site web
 
