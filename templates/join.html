@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "icons.html" import icon %}
+{% from "wishlist_fields.html" import wishlist_fields %}
 
 {% block title %}Rejoindre · {{ group.title }}{% endblock %}
 
@@ -41,10 +42,10 @@
     <span>Ton email</span>
     <input name="email" type="email" maxlength="254" required value="{{ form.get('email', '') }}" autocomplete="email">
   </label>
-  <label class="field">
+  <div class="field">
     <span>Ta wishlist <em>facultatif</em></span>
-    <textarea name="wishlist" maxlength="2000" rows="4" placeholder="Des idées de cadeaux qui te feraient plaisir, une par ligne">{{ form.get('wishlist', '') }}</textarea>
-  </label>
+    {{ wishlist_fields(form.getlist('item') if form.getlist else [], max_items, max_item_length) }}
+  </div>
   <p class="hint">Tu pourras aussi la faire plus tard : si tu n'en as pas, tu recevras un lien pour la remplir au moment du tirage.</p>
   <button class="btn btn-primary btn-big" type="submit">{{ icon("gift") }} Je participe</button>
 </form>

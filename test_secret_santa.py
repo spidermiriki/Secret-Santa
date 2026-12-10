@@ -41,8 +41,8 @@ class WishlistEmailTest(unittest.TestCase):
             {"name": "Bob", "email": "b@example.com", "wishlist": "Un livre\nDu thé"},
             {"title": "Secret Santa"},
         )
-        self.assertIn("Un livre<br>Du thé", msg.get_body(preferencelist=("html",)).get_content())
-        self.assertIn("Un livre\nDu thé", msg.get_body(preferencelist=("plain",)).get_content())
+        self.assertIn(">Un livre</li>", msg.get_body(preferencelist=("html",)).get_content())
+        self.assertIn("- Un livre\n- Du thé", msg.get_body(preferencelist=("plain",)).get_content())
 
     def test_missing_wishlist_in_terminal_does_not_promise_a_mail(self):
         msg = build_email(

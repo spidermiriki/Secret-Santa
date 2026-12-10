@@ -275,6 +275,12 @@ body {
   white-space: nowrap;
 }
 .badge-wish { margin-left: 8px; vertical-align: 2px; }
+
+/* Liste d'idées de la wishlist : un champ et sa croix, sur une seule ligne */
+.rows .wish-row { grid-template-columns: 1fr auto; align-items: center; padding: 6px 6px 6px 10px; }
+.rows .wish-row .icon-btn { grid-row: auto; grid-column: auto; }
+.wish-rows { margin-top: 6px; }
+.btn + .hint, .field + .hint { margin-top: 12px; }
 .empty { color: var(--muted); font-style: italic; }
 .quote { font-style: italic; color: var(--gold); }
 .count { float: right; font-size: 0.95rem; font-weight: 600; color: var(--muted); }

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "icons.html" import icon %}
+{% from "wishlist_fields.html" import wishlist_fields %}
 
 {% block title %}Ma wishlist · {{ group.title }}{% endblock %}
 
@@ -12,10 +13,8 @@
 
 <form class="card" method="post">
   <h2>{{ icon("gift") }} Mes idées de cadeaux</h2>
-  <label class="field">
-    <span class="sr-only">Ma wishlist</span>
-    <textarea name="wishlist" maxlength="2000" rows="8" placeholder="Une idée par ligne : un livre, un jeu, une couleur préférée, une taille de vêtement…">{{ text }}</textarea>
-  </label>
+  <p class="hint">Une idée par ligne : un livre, un jeu, une couleur préférée, une taille de vêtement… Appuie sur Entrée pour passer à l'idée suivante.</p>
+  {{ wishlist_fields(items, max_items, max_item_length) }}
   <p class="hint">
     {% if group.drawn_at %}
       Le tirage est déjà fait : dès que tu enregistres, ton Père Noël secret reçoit ta wishlist par email.

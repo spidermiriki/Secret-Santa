@@ -23,7 +23,8 @@ from secret_santa import (
 MAX_PARTICIPANTS = 50
 MAX_NAME_LENGTH = 60
 MAX_EMAIL_LENGTH = 254
-MAX_WISHLIST_LENGTH = 2000
+MAX_WISH_ITEMS = 20
+MAX_WISH_ITEM_LENGTH = 200
 REDRAW_NOTE = (
     "Le tirage a été refait : oublie la personne de ton email précédent, "
     "voici ta nouvelle personne."
@@ -50,6 +51,11 @@ app.config["DATABASE"] = (
     or os.environ.get("DATABASE_PATH")
     or str(ROOT / "secret_santa.db")
 )
+
+
+@app.context_processor
+def wishlist_limits():
+    return {"max_items": MAX_WISH_ITEMS, "max_item_length": MAX_WISH_ITEM_LENGTH}
 
 
 @app.context_processor
@@ -104,6 +110,21 @@ def check_participant(name, email, existing, exclude_id=None):
     if exclude_id is None and len(existing) >= MAX_PARTICIPANTS:
         return f"Le groupe est complet ({MAX_PARTICIPANTS} participants maximum)."
     return None
+
+
+def read_wishlist(form):
+    """Renvoie (wishlist, erreur) : les idées du formulaire, une par ligne."""
+    items = [" ".join(item.split()) for item in form.getlist("item")]
+    items = [item for item in items if item]
+    if len(items) > MAX_WISH_ITEMS:
+        return "", f"La wishlist ne peut pas contenir plus de {MAX_WISH_ITEMS} idées."
+    if any(len(item) > MAX_WISH_ITEM_LENGTH for item in items):
+        return "", f"Chaque idée doit faire au plus {MAX_WISH_ITEM_LENGTH} caractères."
+    return "\n".join(items), None
+
+
+def wishlist_items(text):
+    return text.split("\n") if text else []
 
 
 def draw_is_stale(people):
@@ -346,7 +367,7 @@ def join(token):
     if request.method == "POST" and is_open:
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
-        wishlist = request.form.get("wishlist", "").strip()
+        wishlist, wishlist_error = read_wishlist(request.form)
 
         # Déjà inscrit·e : on propose directement de faire ou modifier sa wishlist.
         existing = next((p for p in people if p["email"] == email.lower()), None)
@@ -362,8 +383,7 @@ def join(token):
             )
 
         error = check_participant(name, email, people)
-        if not error and len(wishlist) > MAX_WISHLIST_LENGTH:
-            error = f"La wishlist ne doit pas dépasser {MAX_WISHLIST_LENGTH} caractères."
+        error = error or wishlist_error
         if error:
             flash(error, "error")
             return render_template("join.html", group=group, is_open=True, form=request.form), 400
@@ -385,10 +405,11 @@ def wishlist(token):
     group = db.get_group(conn, person["group_id"])
 
     if request.method == "POST":
-        text = request.form.get("wishlist", "").strip()
-        if len(text) > MAX_WISHLIST_LENGTH:
-            flash(f"La wishlist ne doit pas dépasser {MAX_WISHLIST_LENGTH} caractères.", "error")
-            return render_template("wishlist.html", group=group, person=person, text=text), 400
+        text, error = read_wishlist(request.form)
+        if error:
+            flash(error, "error")
+            items = request.form.getlist("item")
+            return render_template("wishlist.html", group=group, person=person, items=items), 400
 
         changed = text != person["wishlist"]
         db.update_wishlist(conn, person["id"], text)
@@ -412,7 +433,7 @@ def wishlist(token):
             flash("Ta wishlist est enregistrée.", "success")
         return redirect(url_for("wishlist", token=token))
 
-    return render_template("wishlist.html", group=group, person=person, text=person["wishlist"])
+    return render_template("wishlist.html", group=group, person=person, items=wishlist_items(person["wishlist"]))
 
 
 @app.errorhandler(404)

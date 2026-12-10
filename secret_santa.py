@@ -124,9 +124,20 @@ NO_WISHLIST_PENDING = (
 NO_WISHLIST = "La personne que tu as piochée n'a pas mis de wishlist."
 
 
-def _multiline(text):
-    """Échappe un texte libre et garde ses retours à la ligne en HTML."""
-    return html.escape(text).replace("\n", "<br>")
+def _wish_items(wishlist):
+    """Les idées d'une wishlist : une par ligne, lignes vides ignorées."""
+    return [line.strip() for line in wishlist.splitlines() if line.strip()]
+
+
+def _wish_text(wishlist):
+    return "\n".join(f"- {item}" for item in _wish_items(wishlist))
+
+
+def _wish_html(wishlist):
+    items = "".join(
+        f'<li style="margin:0 0 6px;">{html.escape(item)}</li>' for item in _wish_items(wishlist)
+    )
+    return f'<ul style="margin:0;padding-left:20px;">{items}</ul>'
 
 
 def _wishlist_box(name, wishlist):
@@ -135,7 +146,7 @@ def _wishlist_box(name, wishlist):
         'border-left:5px solid #b3202a;text-align:left;">'
         '<div style="font-size:13px;color:#b3202a;text-transform:uppercase;letter-spacing:2px;'
         f'font-weight:bold;">La wishlist de {html.escape(name)}</div>'
-        f'<div style="margin-top:10px;font-size:16px;color:#222;line-height:1.6;">{_multiline(wishlist)}</div>'
+        f'<div style="margin-top:10px;font-size:16px;color:#222;line-height:1.6;">{_wish_html(wishlist)}</div>'
         "</div>"
     )
 
@@ -208,7 +219,7 @@ def build_email(giver, receiver, event, note=None, wishlist_url=None):
         details_html.append(f"<strong>Date de l'échange :</strong> {html.escape(date)}")
 
     if their_wishlist:
-        wishlist_text = [f"La wishlist de {receiver['name']} :", their_wishlist]
+        wishlist_text = [f"La wishlist de {receiver['name']} :", _wish_text(their_wishlist)]
     else:
         wishlist_text = [no_wishlist]
 
@@ -308,7 +319,7 @@ def build_wishlist_email(giver, receiver, event):
             "",
             f"{receiver['name']}, la personne que tu as piochée, a écrit sa wishlist :",
             "",
-            wishlist,
+            _wish_text(wishlist),
             "",
             "Chut... c'est un secret, ne le dis à personne !",
         ]

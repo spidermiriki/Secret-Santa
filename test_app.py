@@ -142,12 +142,13 @@ class WebTest(unittest.TestCase):
         token, group = self.create_group([("Alice", "a@example.com")])
         invite = f"/rejoindre/{group['invite_token']}"
         self.client.post(invite, data={"name": "Bob", "email": "b@example.com",
-                                       "wishlist": "Un livre\n<Des chaussettes>"})
+                                       "item": ["Un livre", "<Des chaussettes>", ""]})
         self.client.post(f"/gerer/{token}/tirage")
 
         # Alice a pioché Bob (2 participants) : elle reçoit sa wishlist.
         alice_mail = self.html_of(self.sent_to("a@example.com")[0])
-        self.assertIn("Un livre<br>&lt;Des chaussettes&gt;", alice_mail)
+        self.assertIn(">Un livre</li>", alice_mail)
+        self.assertIn(">&lt;Des chaussettes&gt;</li>", alice_mail)
         # Alice n'a pas de wishlist : elle reçoit le lien pour en faire une.
         self.assertIn("Faire ma wishlist", alice_mail)
 
@@ -168,7 +169,7 @@ class WebTest(unittest.TestCase):
         self.assertIn("Ma wishlist", self.client.get(path).get_data(as_text=True))
 
         self.sent.clear()
-        response = self.client.post(path, data={"wishlist": "Une plante verte"}, follow_redirects=True)
+        response = self.client.post(path, data={"item": ["Une plante verte"]}, follow_redirects=True)
         self.assertIn("ton Père Noël secret l&#39;a reçue", response.get_data(as_text=True))
         # Avec 2 participants, c'est Bob qui a pioché Alice.
         self.assertEqual([m["To"] for m in self.sent], ["bob@example.com"])
@@ -177,14 +178,14 @@ class WebTest(unittest.TestCase):
 
         # Enregistrer sans rien changer n'envoie pas de nouvel email.
         self.sent.clear()
-        self.client.post(path, data={"wishlist": "Une plante verte"})
+        self.client.post(path, data={"item": ["Une plante verte"]})
         self.assertEqual(self.sent, [])
 
     def test_wishlist_before_draw_sends_nothing(self):
         token, group = self.create_group()
         self.client.post(f"/rejoindre/{group['invite_token']}", data={"name": "Chloé", "email": "c@example.com"})
         chloe = [p for p in self.people(group) if p["name"] == "Chloé"][0]
-        self.client.post(f"/wishlist/{chloe['wishlist_token']}", data={"wishlist": "Du thé"})
+        self.client.post(f"/wishlist/{chloe['wishlist_token']}", data={"item": ["Du thé", "  "]})
         self.assertEqual(self.sent, [])
         self.assertEqual([p for p in self.people(group) if p["name"] == "Chloé"][0]["wishlist"], "Du thé")
 
@@ -200,7 +201,7 @@ class WebTest(unittest.TestCase):
         alice = [p for p in self.people(group) if p["name"] == "Alice"][0]
         self.assertIn(f'href="/wishlist/{alice["wishlist_token"]}"', page)
 
-        self.client.post(f"/wishlist/{alice['wishlist_token']}", data={"wishlist": "Du thé"})
+        self.client.post(f"/wishlist/{alice['wishlist_token']}", data={"item": ["Du thé", "  "]})
         page = self.client.post(invite, data={"name": "Alice", "email": "alice@example.com"}).get_data(as_text=True)
         self.assertIn("Modifier ma wishlist", page)
 

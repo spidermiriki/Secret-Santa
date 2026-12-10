@@ -1,20 +1,36 @@
-/* Petites interactions : lignes de participants, copie du lien, confirmations. */
+/* Petites interactions : listes de lignes (participants, idées de wishlist),
+   copie du lien, confirmations. */
 (function () {
   "use strict";
 
   var rows = document.querySelector("[data-rows]");
   var addButton = document.querySelector("[data-add-row]");
-  var MAX_ROWS = 50;
 
   if (rows && addButton) {
-    addButton.addEventListener("click", function () {
+    var maxRows = parseInt(rows.getAttribute("data-max"), 10) || 50;
+
+    var addRow = function () {
       var all = rows.querySelectorAll("[data-row]");
-      if (all.length >= MAX_ROWS) return;
+      if (all.length >= maxRows) return;
       var row = all[all.length - 1].cloneNode(true);
       row.querySelectorAll("input").forEach(function (input) { input.value = ""; });
       rows.appendChild(row);
       row.querySelector("input").focus();
-    });
+      addButton.disabled = all.length + 1 >= maxRows;
+    };
+    addButton.addEventListener("click", addRow);
+
+    // Dans une liste d'idées, Entrée ajoute une ligne au lieu d'envoyer le formulaire.
+    if (rows.hasAttribute("data-enter-adds")) {
+      rows.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+        event.preventDefault();
+        var all = rows.querySelectorAll("[data-row]");
+        var current = event.target.closest("[data-row]");
+        if (current === all[all.length - 1] && event.target.value.trim()) addRow();
+        else if (current !== all[all.length - 1]) current.nextElementSibling.querySelector("input").focus();
+      });
+    }
 
     rows.addEventListener("click", function (event) {
       var button = event.target.closest("[data-remove-row]");
@@ -25,6 +41,7 @@
       } else {
         row.querySelectorAll("input").forEach(function (input) { input.value = ""; });
       }
+      addButton.disabled = rows.querySelectorAll("[data-row]").length >= maxRows;
     });
   }
 
