@@ -14,6 +14,9 @@
   --field-border: rgba(255, 255, 255, 0.18);
   --radius: 18px;
   --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M0 0H40V7Q30 14 20 7T0 7Z' fill='%23d4213d'/%3E%3C/svg%3E");
+  /* Même vague, pointée vers le haut : dessinée telle quelle plutôt que retournée,
+     car un retournement laisse une fine ligne sur les écrans mis à l'échelle. */
+  --wave-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14' viewBox='0 0 40 14'%3E%3Cpath d='M0 14H40V7Q30 0 20 7T0 7Z' fill='%23d4213d'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
@@ -134,12 +137,13 @@ body {
 .garland-bottom {
   margin-top: auto;
   padding: 10px 16px 14px;
+  box-shadow: none;
 }
 
 .garland-bottom::after {
   top: auto;
-  bottom: 100%;
-  transform: scaleY(-1);
+  bottom: calc(100% - 1px);
+  background-image: var(--wave-up);
 }
 
 .garland p { margin: 0; font-weight: 600; }
@@ -201,7 +205,7 @@ body {
   background-size: 40px 14px;
 }
 .card::before { top: -10px; }
-.card::after { bottom: -10px; transform: scaleY(-1); }
+.card::after { bottom: -10px; background-image: var(--wave-up); }
 
 .card h2 { margin: 18px 0 8px; font-size: 1.25rem; }
 .card h2:first-child { margin-top: 0; }
