@@ -3,6 +3,7 @@
 participants.json
 preview.html
 tirages/
+*.db
 
 # Python
 __pycache__/

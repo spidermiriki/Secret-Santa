@@ -29,10 +29,12 @@ def load_env(path):
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-def load_config(path):
-    data = json.loads(path.read_text(encoding="utf-8"))
-    participants = data.get("participants", [])
+def is_valid_email(email):
+    local, _, domain = email.partition("@")
+    return bool(local) and "." in domain and " " not in email
 
+
+def validate_participants(participants):
     if len(participants) < 2:
         raise ValueError("Il faut au moins 2 participants.")
 
@@ -43,9 +45,13 @@ def load_config(path):
     if len(set(emails)) != len(emails):
         raise ValueError("Deux participants ont le même email.")
     for email in emails:
-        if "@" not in email:
+        if not is_valid_email(email):
             raise ValueError(f"Email invalide : {email}")
 
+
+def load_config(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    validate_participants(data.get("participants", []))
     return data
 
 
@@ -108,8 +114,9 @@ def load_draw(path):
     return pairs, record.get("event", {})
 
 
-def build_email(giver, receiver, event):
-    title = event.get("title", "Secret Santa")
+def build_email(giver, receiver, event, note=None):
+    """Construit l'email envoyé à `giver`. `note` s'affiche en haut (ex. nouveau tirage)."""
+    title = event.get("title") or "Secret Santa"
     budget = event.get("budget")
     date = event.get("date")
     message = event.get("message")
@@ -125,6 +132,7 @@ def build_email(giver, receiver, event):
 
     text = "\n".join(
         [
+            *([note, ""] if note else []),
             f"Bonjour {giver['name']} !",
             "",
             f"Le tirage du {title} a été fait.",
@@ -145,6 +153,13 @@ def build_email(giver, receiver, event):
             + "<br>".join(details_html)
             + "</p>"
         )
+    note_block = ""
+    if note:
+        note_block = (
+            '<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;'
+            'background:#fff4d6;color:#7a5200;font-size:15px;">'
+            f"{html.escape(note)}</p>"
+        )
     message_block = ""
     if message:
         message_block = (
@@ -160,21 +175,21 @@ def build_email(giver, receiver, event):
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,0.08);">
         <tr><td style="background:#b3202a;padding:28px 24px;text-align:center;">
-          <div style="font-size:40px;line-height:1;">🎄🎁🎄</div>
-          <h1 style="margin:12px 0 0;color:#ffffff;font-size:26px;font-weight:normal;letter-spacing:1px;">{html.escape(title)}</h1>
+          <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:normal;letter-spacing:1px;">{html.escape(title)}</h1>
         </td></tr>
         <tr><td style="padding:32px 28px;text-align:center;">
+          {note_block}
           <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(giver['name'])}</strong> !</p>
           <p style="margin:16px 0 0;font-size:16px;color:#555;">Le tirage a été fait. Cette année, tu offres un cadeau à&nbsp;:</p>
           <div style="margin:24px auto 0;padding:24px 16px;border:3px dashed #1f6b3a;border-radius:14px;background:#eef7f0;">
-            <div style="font-size:14px;color:#1f6b3a;text-transform:uppercase;letter-spacing:3px;">✨ Ta personne ✨</div>
+            <div style="font-size:14px;color:#1f6b3a;text-transform:uppercase;letter-spacing:3px;">Ta personne</div>
             <div style="margin-top:10px;font-size:40px;font-weight:bold;color:#b3202a;line-height:1.2;">{html.escape(receiver['name'])}</div>
           </div>
           {details_block}
           {message_block}
-          <p style="margin:28px 0 0;font-size:14px;color:#888;font-style:italic;">🤫 Chut... c'est un secret, ne le dis à personne !</p>
+          <p style="margin:28px 0 0;font-size:14px;color:#888;font-style:italic;">Chut... c'est un secret, ne le dis à personne !</p>
         </td></tr>
-        <tr><td style="background:#1f6b3a;padding:14px;text-align:center;color:#ffffff;font-size:13px;">Joyeuses fêtes ! ❄️</td></tr>
+        <tr><td style="background:#1f6b3a;padding:14px;text-align:center;color:#ffffff;font-size:13px;">Joyeuses fêtes !</td></tr>
       </table>
     </td></tr>
   </table>
@@ -183,7 +198,7 @@ def build_email(giver, receiver, event):
 """
 
     msg = EmailMessage()
-    msg["Subject"] = f"🎅 {title} : découvre ta personne !"
+    msg["Subject"] = f"{title} : découvre ta personne !"
     msg["To"] = giver["email"]
     msg.set_content(text)
     msg.add_alternative(body, subtype="html")
@@ -203,20 +218,23 @@ def smtp_settings():
     }
 
 
-def send_all(messages, settings):
+def open_smtp(settings):
     context = ssl.create_default_context()
     if settings["port"] == 465:
-        server = smtplib.SMTP_SSL(settings["host"], settings["port"], context=context)
+        server = smtplib.SMTP_SSL(settings["host"], settings["port"], context=context, timeout=30)
     else:
-        server = smtplib.SMTP(settings["host"], settings["port"])
+        server = smtplib.SMTP(settings["host"], settings["port"], timeout=30)
         server.starttls(context=context)
+    server.login(settings["user"], settings["password"])
+    return server
 
-    with server:
-        server.login(settings["user"], settings["password"])
+
+def send_all(messages, settings):
+    with open_smtp(settings) as server:
         for msg in messages:
             msg["From"] = f"{settings['sender_name']} <{settings['user']}>"
             server.send_message(msg)
-            print(f"  ✓ Email envoyé à {msg['To']}")
+            print(f"  Email envoyé à {msg['To']}")
 
 
 def main():
@@ -308,7 +326,7 @@ def main():
         sys.exit(str(e))
     except smtplib.SMTPException as e:
         sys.exit(f"Erreur d'envoi : {e}")
-    print("Tous les emails ont été envoyés. Joyeux Noël ! 🎄")
+    print("Tous les emails ont été envoyés. Joyeux Noël !")
 
 
 if __name__ == "__main__":
