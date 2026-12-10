@@ -94,6 +94,7 @@ Variables facultatives dans `.env` :
 |---|---|
 | `SECRET_KEY` | Clé de session Flask. À définir en production (sinon une clé aléatoire est générée à chaque démarrage). |
 | `DATABASE_PATH` | Chemin de la base SQLite (défaut : `secret_santa.db`). |
+| `DONATION_URL` | Lien Ko-fi (`https://ko-fi.com/...`) du bouton « Soutenir le projet » en pied de page. Sans cette variable, le bouton n'apparaît pas. |
 
 ### Mise en ligne sur Vercel
 

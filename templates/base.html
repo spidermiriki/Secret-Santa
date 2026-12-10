@@ -78,6 +78,11 @@
 
   <footer class="garland garland-bottom">
     <p>{{ icon("snowflake") }} Joyeuses fêtes ! {{ icon("snowflake") }}</p>
+    {% if donation_url %}
+    <a class="donate" href="{{ donation_url }}" target="_blank" rel="noopener">
+      {{ icon("coffee") }} Soutenir le projet sur Ko-fi
+    </a>
+    {% endif %}
   </footer>
 
   <script src="{{ url_for('static', filename='sky.js') }}"></script>
