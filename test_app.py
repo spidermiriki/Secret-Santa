@@ -247,6 +247,32 @@ class WebTest(unittest.TestCase):
         self.assertIn("C'est noté, Bruno", page)
         self.assertEqual(len(self.people(group)), 3)
 
+    def test_several_close_people_asks_who(self):
+        token, group = self.create_group(
+            [("Alice", "alice@example.com"), ("Bob", "bob@example.com"), ("Bobby", "bobb@example.com")]
+        )
+        typed = {"name": "Boby", "email": "boby@example.com"}
+        page = self.join(group, **typed)
+        self.assertIn("Qui es-tu ?", page)
+        self.assertIn(">Bob <span", page)
+        self.assertIn(">Bobby <span", page)
+        self.assertNotIn("bobb@example.com", page)
+
+        people = {p["name"]: p for p in self.people(group)}
+        page = self.join(group, pick=str(people["Bobby"]["id"]), **typed)
+        self.assertIn("Tu es déjà inscrit·e", page)
+        self.assertIn(f'href="/wishlist/{people["Bobby"]["wishlist_token"]}"', page)
+
+        # Un choix trafiqué (quelqu'un qui n'est pas proposé) est ignoré.
+        page = self.join(group, pick=str(people["Alice"]["id"]), **typed)
+        self.assertIn("Qui es-tu ?", page)
+        self.assertNotIn("/wishlist/", page)
+
+        # « Aucun de ces prénoms » : nouvelle inscription.
+        page = self.join(group, answer="no", **typed)
+        self.assertIn("C'est noté, Boby", page)
+        self.assertEqual(len(self.people(group)), 4)
+
     def test_name_helpers(self):
         self.assertTrue(web.names_close("Élodie", "elodie"))
         self.assertTrue(web.names_close("Alice", "Alcie"))

@@ -32,10 +32,19 @@
   {% for item in form.getlist('item') %}
   <input type="hidden" name="item" value="{{ item }}">
   {% endfor %}
+  {% if choices %}
+  <div class="choice choice-list">
+    {% for id, name, masked in choices %}
+    <button class="btn btn-primary" type="submit" name="pick" value="{{ id }}">{{ name }} <span class="choice-email">{{ masked }}</span></button>
+    {% endfor %}
+    <button class="btn btn-ghost" type="submit" name="answer" value="no">Aucun de ces prénoms</button>
+  </div>
+  {% else %}
   <div class="choice">
     <button class="btn btn-primary" type="submit" name="answer" value="yes">Oui, c'est moi</button>
     <button class="btn btn-ghost" type="submit" name="answer" value="no">Non</button>
   </div>
+  {% endif %}
 </form>
 {% elif already %}
 <div class="card card-center">

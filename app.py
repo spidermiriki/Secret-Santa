@@ -167,8 +167,10 @@ def find_registration(people, name, email):
     - "same" : même email et même prénom ;
     - "confirm_name" : même email, prénom proche → on demande « Es-tu bien X ? » ;
     - "email_taken" : même email, prénom différent → refus ;
-    - "confirm_email" : email proche et même prénom → on demande si c'est son adresse ;
+    - "confirm_email" : email et prénom proches d'un seul inscrit → on demande si c'est son adresse ;
+    - "choose" : plusieurs inscrits proches (ex. Bob et Bobby) → on demande lequel ;
     - None : personne de connu.
+    Pour "choose", le second élément est la liste des candidats.
     """
     email = email.lower()
     for p in people:
@@ -178,9 +180,14 @@ def find_registration(people, name, email):
             if names_close(p["name"], name):
                 return "confirm_name", p
             return "email_taken", p
-    for p in people:
-        if edit_distance(p["email"], email) <= MAX_EMAIL_TYPOS and names_close(p["name"], name):
-            return "confirm_email", p
+    candidates = [
+        p for p in people
+        if edit_distance(p["email"], email) <= MAX_EMAIL_TYPOS and names_close(p["name"], name)
+    ]
+    if len(candidates) > 1:
+        return "choose", candidates
+    if candidates:
+        return "confirm_email", candidates[0]
     return None, None
 
 
@@ -430,6 +437,19 @@ def join(token):
         # question de confirmation en cas de faute de frappe.
         answer = request.form.get("answer")
         case, existing = find_registration(people, name, email)
+
+        if case == "choose":
+            # Plusieurs inscrits proches : la personne choisit qui elle est.
+            # On ne garde le choix que s'il fait bien partie des candidats.
+            picked = next((p for p in existing if str(p["id"]) == request.form.get("pick")), None)
+            if picked:
+                case, existing = "same", picked
+            elif answer == "no":
+                case, existing = None, None
+            else:
+                choices = [(p["id"], p["name"], mask_email(p["email"])) for p in existing]
+                return render_template("join.html", group=group, question="Qui es-tu ?",
+                                       choices=choices, form=request.form)
 
         if case in ("confirm_name", "confirm_email") and answer is None:
             question = (
