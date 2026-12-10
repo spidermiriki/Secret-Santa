@@ -127,6 +127,16 @@ class WebTest(unittest.TestCase):
                          data={"name": "Extra", "email": "extra@example.com"})
         self.assertEqual(len(self.people(group)), web.MAX_PARTICIPANTS)
 
+    def test_donation_button_only_with_url(self):
+        with mock.patch.dict(os.environ, {"DONATION_URL": ""}):
+            self.assertNotIn("ko-fi", self.client.get("/").get_data(as_text=True).lower())
+        with mock.patch.dict(os.environ, {"DONATION_URL": "https://ko-fi.com/secretsanta"}):
+            page = self.client.get("/").get_data(as_text=True)
+            self.assertIn('href="https://ko-fi.com/secretsanta"', page)
+            self.assertIn('rel="noopener"', page)
+        with mock.patch.dict(os.environ, {"DONATION_URL": "javascript:alert(1)"}):
+            self.assertNotIn("javascript:", self.client.get("/").get_data(as_text=True))
+
     def test_unknown_token_is_404(self):
         self.assertEqual(self.client.get("/gerer/inconnu").status_code, 404)
         self.assertEqual(self.client.get("/rejoindre/inconnu").status_code, 404)

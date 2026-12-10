@@ -50,6 +50,13 @@ app.config["DATABASE"] = (
 )
 
 
+@app.context_processor
+def donation_link():
+    """Lien Ko-fi du pied de page, affiché seulement si DONATION_URL est défini."""
+    url = os.environ.get("DONATION_URL", "").strip()
+    return {"donation_url": url if url.startswith("https://") else None}
+
+
 def get_db():
     if "db" not in g:
         g.db = db.connect(app.config["DATABASE"])
