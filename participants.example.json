@@ -1,0 +1,13 @@
+{
+  "event": {
+    "title": "Secret Santa 2026",
+    "budget": "20 €",
+    "date": "24 décembre",
+    "message": "Pense à bien emballer ton cadeau !"
+  },
+  "participants": [
+    { "name": "Alice", "email": "alice@example.com" },
+    { "name": "Bob", "email": "bob@example.com" },
+    { "name": "Chloé", "email": "chloe@example.com" }
+  ]
+}

@@ -1,0 +1,234 @@
+"""Secret Santa : tirage au sort et envoi des résultats par email."""
+
+import argparse
+import html
+import json
+import os
+import random
+import smtplib
+import ssl
+import sys
+from email.message import EmailMessage
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+
+def load_env(path):
+    """Charge un fichier .env simple (CLE=valeur) dans os.environ."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def load_config(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    participants = data.get("participants", [])
+
+    if len(participants) < 2:
+        raise ValueError("Il faut au moins 2 participants.")
+
+    names = [p["name"].strip() for p in participants]
+    emails = [p["email"].strip().lower() for p in participants]
+    if len(set(n.lower() for n in names)) != len(names):
+        raise ValueError("Deux participants ont le même nom.")
+    if len(set(emails)) != len(emails):
+        raise ValueError("Deux participants ont le même email.")
+    for email in emails:
+        if "@" not in email:
+            raise ValueError(f"Email invalide : {email}")
+
+    return data
+
+
+def draw(participants, rng=random):
+    """Associe chaque participant à la personne à qui il offre un cadeau.
+
+    Les participants sont mélangés puis placés en cercle : chacun offre à son
+    voisin. Ainsi tout le monde donne exactement un cadeau, tout le monde en
+    reçoit exactement un, et personne ne peut se tirer lui-même.
+    """
+    shuffled = list(participants)
+    rng.shuffle(shuffled)
+    return [
+        (giver, shuffled[(i + 1) % len(shuffled)])
+        for i, giver in enumerate(shuffled)
+    ]
+
+
+def build_email(giver, receiver, event):
+    title = event.get("title", "Secret Santa")
+    budget = event.get("budget")
+    date = event.get("date")
+    message = event.get("message")
+
+    details_text = []
+    details_html = []
+    if budget:
+        details_text.append(f"Budget : {budget}")
+        details_html.append(f"<strong>Budget :</strong> {html.escape(budget)}")
+    if date:
+        details_text.append(f"Date de l'échange : {date}")
+        details_html.append(f"<strong>Date de l'échange :</strong> {html.escape(date)}")
+
+    text = "\n".join(
+        [
+            f"Bonjour {giver['name']} !",
+            "",
+            f"Le tirage du {title} a été fait.",
+            "",
+            f"Tu dois offrir un cadeau à : {receiver['name'].upper()}",
+            "",
+            *details_text,
+            *([message] if message else []),
+            "",
+            "Chut... c'est un secret, ne le dis à personne !",
+        ]
+    )
+
+    details_block = ""
+    if details_html:
+        details_block = (
+            '<p style="margin:24px 0 0;font-size:15px;color:#444;line-height:1.8;">'
+            + "<br>".join(details_html)
+            + "</p>"
+        )
+    message_block = ""
+    if message:
+        message_block = (
+            '<p style="margin:16px 0 0;font-size:15px;color:#444;">'
+            f"{html.escape(message)}</p>"
+        )
+
+    body = f"""\
+<!DOCTYPE html>
+<html lang="fr">
+<body style="margin:0;padding:0;background:#f4efe6;font-family:Georgia,'Times New Roman',serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4efe6;padding:32px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,0.08);">
+        <tr><td style="background:#b3202a;padding:28px 24px;text-align:center;">
+          <div style="font-size:40px;line-height:1;">🎄🎁🎄</div>
+          <h1 style="margin:12px 0 0;color:#ffffff;font-size:26px;font-weight:normal;letter-spacing:1px;">{html.escape(title)}</h1>
+        </td></tr>
+        <tr><td style="padding:32px 28px;text-align:center;">
+          <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(giver['name'])}</strong> !</p>
+          <p style="margin:16px 0 0;font-size:16px;color:#555;">Le tirage a été fait. Cette année, tu offres un cadeau à&nbsp;:</p>
+          <div style="margin:24px auto 0;padding:24px 16px;border:3px dashed #1f6b3a;border-radius:14px;background:#eef7f0;">
+            <div style="font-size:14px;color:#1f6b3a;text-transform:uppercase;letter-spacing:3px;">✨ Ta personne ✨</div>
+            <div style="margin-top:10px;font-size:40px;font-weight:bold;color:#b3202a;line-height:1.2;">{html.escape(receiver['name'])}</div>
+          </div>
+          {details_block}
+          {message_block}
+          <p style="margin:28px 0 0;font-size:14px;color:#888;font-style:italic;">🤫 Chut... c'est un secret, ne le dis à personne !</p>
+        </td></tr>
+        <tr><td style="background:#1f6b3a;padding:14px;text-align:center;color:#ffffff;font-size:13px;">Joyeuses fêtes ! ❄️</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
+"""
+
+    msg = EmailMessage()
+    msg["Subject"] = f"🎅 {title} : découvre ta personne !"
+    msg["To"] = giver["email"]
+    msg.set_content(text)
+    msg.add_alternative(body, subtype="html")
+    return msg
+
+
+def smtp_settings():
+    missing = [k for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD") if not os.environ.get(k)]
+    if missing:
+        raise ValueError(f"Variables manquantes dans .env : {', '.join(missing)}")
+    return {
+        "host": os.environ["SMTP_HOST"],
+        "port": int(os.environ.get("SMTP_PORT", "587")),
+        "user": os.environ["SMTP_USER"],
+        "password": os.environ["SMTP_PASSWORD"],
+        "sender_name": os.environ.get("SENDER_NAME", "Secret Santa"),
+    }
+
+
+def send_all(messages, settings):
+    context = ssl.create_default_context()
+    if settings["port"] == 465:
+        server = smtplib.SMTP_SSL(settings["host"], settings["port"], context=context)
+    else:
+        server = smtplib.SMTP(settings["host"], settings["port"])
+        server.starttls(context=context)
+
+    with server:
+        server.login(settings["user"], settings["password"])
+        for msg in messages:
+            msg["From"] = f"{settings['sender_name']} <{settings['user']}>"
+            server.send_message(msg)
+            print(f"  ✓ Email envoyé à {msg['To']}")
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    parser = argparse.ArgumentParser(description="Tirage au sort Secret Santa et envoi par email.")
+    parser.add_argument(
+        "-c", "--config", default=ROOT / "participants.json", type=Path,
+        help="Fichier JSON des participants (défaut : participants.json)",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Fait le tirage sans envoyer d'email et sans révéler les résultats",
+    )
+    parser.add_argument(
+        "--preview", action="store_true",
+        help="Génère preview.html avec un email d'exemple (noms fictifs)",
+    )
+    args = parser.parse_args()
+
+    if args.preview:
+        example = build_email(
+            {"name": "Alice", "email": "alice@example.com"},
+            {"name": "Bob", "email": "bob@example.com"},
+            {"title": "Secret Santa 2026", "budget": "20 €", "date": "24 décembre"},
+        )
+        html_part = example.get_body(preferencelist=("html",)).get_content()
+        (ROOT / "preview.html").write_text(html_part, encoding="utf-8")
+        print("Aperçu généré : preview.html")
+        return
+
+    load_env(ROOT / ".env")
+    try:
+        config = load_config(args.config)
+    except FileNotFoundError:
+        sys.exit(f"Fichier introuvable : {args.config} (copie participants.example.json)")
+    except (ValueError, KeyError) as e:
+        sys.exit(f"Erreur dans la configuration : {e}")
+
+    participants = config["participants"]
+    pairs = draw(participants)
+    messages = [build_email(giver, receiver, config.get("event", {})) for giver, receiver in pairs]
+
+    print(f"Tirage effectué pour {len(participants)} participants.")
+    if args.dry_run:
+        print("Mode test : aucun email envoyé. Destinataires prévus :")
+        for msg in messages:
+            print(f"  - {msg['To']}")
+        return
+
+    try:
+        send_all(messages, smtp_settings())
+    except ValueError as e:
+        sys.exit(str(e))
+    except smtplib.SMTPException as e:
+        sys.exit(f"Erreur d'envoi : {e}")
+    print("Tous les emails ont été envoyés. Joyeux Noël ! 🎄")
+
+
+if __name__ == "__main__":
+    main()

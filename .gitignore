@@ -1,0 +1,9 @@
+# Données personnelles et identifiants
+.env
+participants.json
+preview.html
+
+# Python
+__pycache__/
+*.pyc
+.venv/
