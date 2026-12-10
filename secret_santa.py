@@ -280,8 +280,8 @@ def build_email(giver, receiver, event, note=None, wishlist_url=None):
     if wishlist_url:
         if own_wishlist:
             own_block = (
-                '<p style="margin:24px 0 0;font-size:14px;">'
-                f'<a href="{html.escape(wishlist_url)}" style="color:#1f6b3a;">Modifier ma wishlist</a></p>'
+                '<p style="margin:28px 0 0;font-size:15px;color:#444;">Tu peux encore changer ta wishlist :</p>'
+                + _button(wishlist_url, "Modifier ma wishlist")
             )
         else:
             own_block = (
