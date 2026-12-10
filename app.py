@@ -3,10 +3,10 @@
 import os
 import secrets
 import smtplib
-import sqlite3
 from email.message import EmailMessage
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import database as db
 from secret_santa import (
@@ -29,9 +29,25 @@ REDRAW_NOTE = (
 
 load_env(ROOT / ".env")
 
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+
+if ON_VERCEL:
+    # Sur Vercel, le disque est effacé et chaque requête peut tomber sur une
+    # instance différente : sans ces variables, des données seraient perdues.
+    missing = [k for k in ("DATABASE_URL", "SECRET_KEY") if not os.environ.get(k)]
+    if missing:
+        raise RuntimeError(f"Variables à définir dans Vercel : {', '.join(missing)}")
+
 app = Flask(__name__)
+# Vercel est un proxy HTTPS : on lui fait confiance pour l'adresse et le protocole,
+# afin que les liens envoyés par email soient en https.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-app.config["DATABASE"] = os.environ.get("DATABASE_PATH") or str(ROOT / "secret_santa.db")
+app.config["DATABASE"] = (
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("DATABASE_PATH")
+    or str(ROOT / "secret_santa.db")
+)
 
 
 def get_db():
@@ -316,7 +332,8 @@ def join(token):
             return render_template("join.html", group=group, is_open=True, form=request.form), 400
         try:
             db.add_participant(conn, group["id"], name, email)
-        except sqlite3.IntegrityError:
+        except db.IntegrityError:
+            conn.rollback()
             flash(f"L'email {email} est déjà inscrit.", "error")
             return render_template("join.html", group=group, is_open=True, form=request.form), 400
         return render_template("join.html", group=group, joined_name=name)

@@ -1,0 +1,9 @@
+# Rien de tout ça ne doit partir sur Vercel
+.env
+.venv/
+__pycache__/
+*.db
+tirages/
+participants.json
+preview.html
+test_*.py

@@ -95,6 +95,17 @@ Variables facultatives dans `.env` :
 | `SECRET_KEY` | Clé de session Flask. À définir en production (sinon une clé aléatoire est générée à chaque démarrage). |
 | `DATABASE_PATH` | Chemin de la base SQLite (défaut : `secret_santa.db`). |
 
+### Mise en ligne sur Vercel
+
+Sur Vercel, le disque n'est pas conservé : les groupes sont stockés dans une base PostgreSQL gratuite (Neon), branchée via `DATABASE_URL`. En local, rien ne change : sans `DATABASE_URL`, le site utilise SQLite.
+
+1. Créer le projet : `vercel link`.
+2. Dans le tableau de bord Vercel du projet, onglet **Storage** : créer une base **Neon** et la connecter au projet (la variable `DATABASE_URL` est ajoutée automatiquement).
+3. Dans **Settings → Environment Variables**, ajouter `SECRET_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` et `SENDER_NAME`.
+4. Déployer : `vercel --prod`.
+
+Le site refuse de démarrer sur Vercel si `DATABASE_URL` ou `SECRET_KEY` manque, pour ne jamais perdre de données sans prévenir.
+
 ## Tests
 
 ```bash
