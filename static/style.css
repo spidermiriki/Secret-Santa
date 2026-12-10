@@ -185,10 +185,11 @@ body {
   margin: 0 0 30px;
   padding: 26px 20px 24px;
   background: var(--card);
-  border: 1px solid var(--card-border);
+  /* Pas de bordure en haut ni en bas : les vagues rouges font office de bord,
+     et une bordure dessous ressortirait en fine ligne entre les creux. */
+  border: 0;
   border-left: 3px solid var(--red);
   border-right: 3px solid var(--red);
-  border-radius: 6px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -204,8 +205,10 @@ body {
   background: var(--wave) repeat-x;
   background-size: 40px 14px;
 }
-.card::before { top: -10px; }
-.card::after { bottom: -10px; background-image: var(--wave-up); }
+/* Les vagues sont à l'intérieur de la carte : entre deux creux on voit le fond
+   de la carte et non le ciel, ce qui évite une ligne droite au bord. */
+.card::before { top: 0; }
+.card::after { bottom: 0; background-image: var(--wave-up); }
 
 .card h2 { margin: 18px 0 8px; font-size: 1.25rem; }
 .card h2:first-child { margin-top: 0; }
