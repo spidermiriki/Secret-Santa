@@ -1,0 +1,19 @@
+{# Logos au trait (24×24), dessinés avec la couleur du texte. #}
+{% set paths = {
+  "tree": '<path d="M12 2 5 11h4l-5 7h16l-5-7h4Z"/><path d="M12 18v4"/>',
+  "gift": '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8C9 8 7 6.5 8.2 4.8 9.4 3.2 12 5.5 12 8Zm0 0c3 0 5-1.5 3.8-3.2C14.6 3.2 12 5.5 12 8Z"/>',
+  "mail": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  "link": '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
+  "lock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  "sparkles": '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 15v4M17 17h4"/>',
+  "check": '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  "refresh": '<path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/>',
+  "snowflake": '<path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/><path d="m9 4 3 2 3-2M9 20l3-2 3 2M4 10.5l2.6-.5L5.5 7.5M18.5 16.5 17.4 14l2.6-.5M4 13.5l2.6.5-1.1 2.5M18.5 7.5 17.4 10l2.6.5"/>',
+  "hat": '<path d="M4 17h14v3H4Z"/><path d="M5.5 17C6.5 10 10.5 5 16 5.5c2 .2 3 2 2.2 4L17 13"/><circle cx="17" cy="15" r="2"/>',
+  "star": '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>',
+  "copy": '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+} %}
+
+{% macro icon(name, class="icon") -%}
+<svg class="{{ class }}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{ paths[name]|safe }}</svg>
+{%- endmacro %}

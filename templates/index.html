@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "icons.html" import icon %}
+
+{% block content %}
+<section class="hero">
+  <h1>Secret Santa</h1>
+  <p>Organise ton tirage au sort en deux minutes. Chacun reçoit par email le nom de la personne à gâter, et personne d'autre ne le sait.</p>
+</section>
+
+<form class="card" method="post" action="{{ url_for('create') }}">
+  <h2>{{ icon("tree") }} L'événement</h2>
+  <div class="grid">
+    <label class="field field-wide">
+      <span>Nom du Secret Santa</span>
+      <input name="title" maxlength="80" placeholder="Secret Santa 2026" value="{{ form.get('title', '') }}">
+    </label>
+    <label class="field">
+      <span>Budget <em>facultatif</em></span>
+      <input name="budget" maxlength="40" placeholder="20 €" value="{{ form.get('budget', '') }}">
+    </label>
+    <label class="field">
+      <span>Date de l'échange <em>facultatif</em></span>
+      <input name="date" maxlength="40" placeholder="24 décembre" value="{{ form.get('date', '') }}">
+    </label>
+    <label class="field field-wide">
+      <span>Petit message pour tout le monde <em>facultatif</em></span>
+      <textarea name="message" maxlength="500" rows="2" placeholder="Pense à bien emballer ton cadeau !">{{ form.get('message', '') }}</textarea>
+    </label>
+  </div>
+
+  <h2>{{ icon("gift") }} Les participants</h2>
+  <p class="hint">Ajoute-les ici, ou laisse vide : tu pourras aussi partager un lien pour que chacun s'inscrive lui-même.</p>
+  <div class="rows" data-rows>
+    {% for row in rows %}
+    <div class="row" data-row>
+      <input name="name" maxlength="60" placeholder="Prénom" aria-label="Prénom" value="{{ row.get('name', '') }}">
+      <input name="email" type="email" maxlength="254" placeholder="email@exemple.com" aria-label="Email" value="{{ row.get('email', '') }}">
+      <button type="button" class="icon-btn" data-remove-row aria-label="Retirer cette ligne">×</button>
+    </div>
+    {% endfor %}
+  </div>
+  <button type="button" class="btn btn-ghost" data-add-row>+ Ajouter un participant</button>
+
+  <h2>{{ icon("mail") }} Toi, l'organisateur</h2>
+  <label class="field">
+    <span>Ton email <em>facultatif</em></span>
+    <input name="organizer_email" type="email" maxlength="254" placeholder="Pour recevoir tes liens de gestion" value="{{ form.get('organizer_email', '') }}">
+  </label>
+
+  <button class="btn btn-primary btn-big" type="submit">{{ icon("sparkles") }} Créer mon Secret Santa</button>
+</form>
+
+<section class="steps">
+  <div><strong>1</strong><p>Crée ton groupe et ajoute les participants.</p></div>
+  <div><strong>2</strong><p>Partage le lien d'invitation si tu veux que chacun s'inscrive.</p></div>
+  <div><strong>3</strong><p>Lance le tirage : chacun reçoit sa personne par email.</p></div>
+</section>
+{% endblock %}

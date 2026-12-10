@@ -1,0 +1,86 @@
+{% from "icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050b1f">
+  <title>{% block title %}Secret Santa{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='10' y='34' width='80' height='60' rx='8' fill='%23d4213d'/><rect x='4' y='22' width='92' height='18' rx='6' fill='%23b3192f'/><rect x='44' y='22' width='12' height='72' fill='%23f5c45e'/><path d='M50 22 C36 2 18 10 30 22 Z M50 22 C64 2 82 10 70 22 Z' fill='%23f5c45e'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="scene" aria-hidden="true">
+    <canvas id="sky"></canvas>
+    <div class="sleigh-track">
+      <div class="sleigh">
+        <svg viewBox="0 0 300 64" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <g id="reindeer">
+              <ellipse cx="22" cy="24" rx="14" ry="6"/>
+              <path d="M31 21 L38 11 L43 12 L37 24 Z"/>
+              <ellipse cx="43" cy="11" rx="5.5" ry="3"/>
+              <path d="M10 22 L5 19 L9 24 Z"/>
+              <g fill="none" stroke-linecap="round">
+                <path d="M40 9 L37 2 M38 5 L34 4 M42 8 L43 1 M43 4 L46 2" stroke-width="1.6"/>
+                <path d="M32 27 L43 31 M29 28 L38 35 M13 27 L2 30 M15 28 L6 35" stroke-width="2.6"/>
+              </g>
+            </g>
+          </defs>
+          <g class="silhouette">
+            <!-- Rênes -->
+            <path d="M58 26 Q150 34 262 20" fill="none" stroke-width="1"/>
+            <!-- Rennes -->
+            <use href="#reindeer" x="110" y="8"/>
+            <use href="#reindeer" x="165" y="4"/>
+            <use href="#reindeer" x="220" y="0"/>
+            <!-- Hotte -->
+            <ellipse cx="22" cy="28" rx="13" ry="11"/>
+            <!-- Père Noël -->
+            <circle cx="47" cy="17" r="6"/>
+            <path d="M42 14 L52 14 L60 4 Z"/>
+            <circle cx="61" cy="4" r="2.4"/>
+            <path d="M38 34 Q38 22 47 22 Q56 22 58 30 Z"/>
+            <!-- Traîneau -->
+            <path d="M8 40 Q6 30 16 30 L66 30 Q72 30 70 40 Z"/>
+            <g fill="none" stroke-linecap="round">
+              <path d="M16 40 L14 48 M58 40 L60 48" stroke-width="2.4"/>
+              <path d="M2 48 L68 48 Q78 48 77 40" stroke-width="2.6"/>
+            </g>
+          </g>
+        </svg>
+        <span class="stardust"></span>
+      </div>
+    </div>
+    <canvas id="snow"></canvas>
+  </div>
+
+  <header class="garland">
+    <a class="brand" href="{{ url_for('index') }}">{{ icon("hat") }} Secret Santa</a>
+  </header>
+
+  <main class="page">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flashes" role="status">
+          {% for category, message in messages %}
+            <p class="flash flash-{{ category }}">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="garland garland-bottom">
+    <p>{{ icon("snowflake") }} Joyeuses fêtes ! {{ icon("snowflake") }}</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='sky.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

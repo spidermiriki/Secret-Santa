@@ -1,4 +1,4 @@
-# 🎅 Secret Santa
+# Secret Santa
 
 Petit script qui fait le tirage au sort d'un Secret Santa et envoie à chaque participant, par email, le nom de la personne à qui il doit offrir un cadeau.
 
@@ -56,8 +56,40 @@ python secret_santa.py --dry-run
 python secret_santa.py
 ```
 
+## Site web
+
+Le site permet d'organiser un Secret Santa sans rien installer côté participants :
+
+- l'organisateur crée un groupe, avec ou sans participants (50 maximum) ;
+- il partage un **lien d'invitation** pour que chacun s'inscrive lui-même (nom + email) ;
+- il garde un **lien de gestion secret** (aucun compte à créer) pour voir et retirer des inscrits, corriger un email, fermer ou rouvrir les inscriptions, lancer le tirage, renvoyer l'email d'un participant ou refaire le tirage ;
+- l'organisateur ne voit jamais les résultats.
+
+Les emails partent de l'adresse configurée dans `.env`. Les groupes sont stockés dans une base SQLite (`secret_santa.db`, ignorée par git).
+
+### Lancer le site en local
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
+pip install -r requirements.txt
+flask --app app run
+```
+
+Puis ouvrir http://127.0.0.1:5000.
+
+Variables facultatives dans `.env` :
+
+| Variable | Rôle |
+|---|---|
+| `SECRET_KEY` | Clé de session Flask. À définir en production (sinon une clé aléatoire est générée à chaque démarrage). |
+| `DATABASE_PATH` | Chemin de la base SQLite (défaut : `secret_santa.db`). |
+
 ## Tests
 
 ```bash
 python -m unittest
 ```
+
+Les tests du site nécessitent Flask (`pip install -r requirements.txt`) ; aucun email n'est réellement envoyé.
