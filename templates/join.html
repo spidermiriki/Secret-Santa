@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "icons.html" import icon %}
+{% from "wishlist_fields.html" import wishlist_fields %}
 
 {% block title %}Rejoindre · {{ group.title }}{% endblock %}
 
@@ -19,6 +20,40 @@
   <div class="big-icon">{{ icon("check") }}</div>
   <h2>C'est noté, {{ joined_name }} !</h2>
   <p>Tu recevras le nom de ta personne par email au moment du tirage.</p>
+  <p class="hint">Pour faire ou modifier ta wishlist plus tard, repasse par ce lien avec ton email.</p>
+</div>
+{% elif question %}
+<form class="card card-center" method="post">
+  <div class="big-icon">{{ icon("star") }}</div>
+  <h2>{{ question }}</h2>
+  <p>Il y a peut-être une petite faute de frappe : quelqu'un de très proche est déjà inscrit.</p>
+  <input type="hidden" name="name" value="{{ form.get('name', '') }}">
+  <input type="hidden" name="email" value="{{ form.get('email', '') }}">
+  {% for item in form.getlist('item') %}
+  <input type="hidden" name="item" value="{{ item }}">
+  {% endfor %}
+  {% if choices %}
+  <div class="choice choice-list">
+    {% for id, name, masked in choices %}
+    <button class="btn btn-primary" type="submit" name="pick" value="{{ id }}">{{ name }} <span class="choice-email">{{ masked }}</span></button>
+    {% endfor %}
+    <button class="btn btn-ghost" type="submit" name="answer" value="no">Aucun de ces prénoms</button>
+  </div>
+  {% else %}
+  <div class="choice">
+    <button class="btn btn-primary" type="submit" name="answer" value="yes">Oui, c'est moi</button>
+    <button class="btn btn-ghost" type="submit" name="answer" value="no">Non</button>
+  </div>
+  {% endif %}
+</form>
+{% elif already %}
+<div class="card card-center">
+  <div class="big-icon">{{ icon("check") }}</div>
+  <h2>Tu es déjà inscrit·e</h2>
+  <p>Tu fais déjà partie de ce Secret Santa.
+    {% if has_wishlist %}Tu peux modifier ta wishlist si tu veux.{% else %}Tu n'as pas encore de wishlist : profites-en pour en faire une !{% endif %}
+  </p>
+  <a class="btn btn-primary" href="{{ wishlist_link }}">{{ icon("gift") }} {{ 'Modifier ma wishlist' if has_wishlist else 'Faire ma wishlist' }}</a>
 </div>
 {% elif is_open %}
 <form class="card" method="post">
@@ -31,6 +66,11 @@
     <span>Ton email</span>
     <input name="email" type="email" maxlength="254" required value="{{ form.get('email', '') }}" autocomplete="email">
   </label>
+  <div class="field">
+    <span>Ta wishlist <em>facultatif</em></span>
+    {{ wishlist_fields(form.getlist('item') if form.getlist else [], max_items, max_item_length) }}
+  </div>
+  <p class="hint">Tu pourras aussi la faire plus tard : si tu n'en as pas, tu recevras un lien pour la remplir au moment du tirage.</p>
   <button class="btn btn-primary btn-big" type="submit">{{ icon("gift") }} Je participe</button>
 </form>
 {% else %}

@@ -1,8 +1,10 @@
 """Site web Secret Santa : création de groupes, inscriptions et tirage."""
 
+import difflib
 import os
 import secrets
 import smtplib
+import unicodedata
 from email.message import EmailMessage
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
@@ -12,6 +14,7 @@ import database as db
 from secret_santa import (
     ROOT,
     build_email,
+    build_wishlist_email,
     draw,
     is_valid_email,
     load_env,
@@ -22,6 +25,10 @@ from secret_santa import (
 MAX_PARTICIPANTS = 50
 MAX_NAME_LENGTH = 60
 MAX_EMAIL_LENGTH = 254
+NAME_SIMILARITY = 0.75  # au-delà, deux prénoms sont considérés comme une faute de frappe
+MAX_EMAIL_TYPOS = 2     # lettres d'écart tolérées entre deux emails
+MAX_WISH_ITEMS = 20
+MAX_WISH_ITEM_LENGTH = 200
 REDRAW_NOTE = (
     "Le tirage a été refait : oublie la personne de ton email précédent, "
     "voici ta nouvelle personne."
@@ -48,6 +55,11 @@ app.config["DATABASE"] = (
     or os.environ.get("DATABASE_PATH")
     or str(ROOT / "secret_santa.db")
 )
+
+
+@app.context_processor
+def wishlist_limits():
+    return {"max_items": MAX_WISH_ITEMS, "max_item_length": MAX_WISH_ITEM_LENGTH}
 
 
 @app.context_processor
@@ -104,6 +116,81 @@ def check_participant(name, email, existing, exclude_id=None):
     return None
 
 
+def read_wishlist(form):
+    """Renvoie (wishlist, erreur) : les idées du formulaire, une par ligne."""
+    items = [" ".join(item.split()) for item in form.getlist("item")]
+    items = [item for item in items if item]
+    if len(items) > MAX_WISH_ITEMS:
+        return "", f"La wishlist ne peut pas contenir plus de {MAX_WISH_ITEMS} idées."
+    if any(len(item) > MAX_WISH_ITEM_LENGTH for item in items):
+        return "", f"Chaque idée doit faire au plus {MAX_WISH_ITEM_LENGTH} caractères."
+    return "\n".join(items), None
+
+
+def wishlist_items(text):
+    return text.split("\n") if text else []
+
+
+def normalize_name(name):
+    """Prénom comparable : sans accents, en minuscules, espaces simplifiés."""
+    decomposed = unicodedata.normalize("NFKD", name)
+    without_accents = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return " ".join(without_accents.lower().split())
+
+
+def names_close(a, b):
+    """Vrai si deux prénoms sont identiques ou ne diffèrent que d'une faute de frappe."""
+    a, b = normalize_name(a), normalize_name(b)
+    return a == b or difflib.SequenceMatcher(None, a, b).ratio() >= NAME_SIMILARITY
+
+
+def edit_distance(a, b):
+    """Nombre minimal de lettres à ajouter, retirer ou changer pour passer de a à b."""
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        current = [i]
+        for j, cb in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb)))
+        previous = current
+    return previous[-1]
+
+
+def mask_email(email):
+    local, _, domain = email.partition("@")
+    return f"{local[:2]}***@{domain}"
+
+
+def find_registration(people, name, email):
+    """Cherche si la personne qui s'inscrit l'est déjà, fautes de frappe comprises.
+
+    Renvoie (cas, participant) avec cas parmi :
+    - "same" : même email et même prénom ;
+    - "confirm_name" : même email, prénom proche → on demande « Es-tu bien X ? » ;
+    - "email_taken" : même email, prénom différent → refus ;
+    - "confirm_email" : email et prénom proches d'un seul inscrit → on demande si c'est son adresse ;
+    - "choose" : plusieurs inscrits proches (ex. Bob et Bobby) → on demande lequel ;
+    - None : personne de connu.
+    Pour "choose", le second élément est la liste des candidats.
+    """
+    email = email.lower()
+    for p in people:
+        if p["email"] == email:
+            if normalize_name(p["name"]) == normalize_name(name):
+                return "same", p
+            if names_close(p["name"], name):
+                return "confirm_name", p
+            return "email_taken", p
+    candidates = [
+        p for p in people
+        if edit_distance(p["email"], email) <= MAX_EMAIL_TYPOS and names_close(p["name"], name)
+    ]
+    if len(candidates) > 1:
+        return "choose", candidates
+    if candidates:
+        return "confirm_email", candidates[0]
+    return None, None
+
+
 def draw_is_stale(people):
     """Vrai si la liste a changé depuis le tirage (ajout ou retrait d'un participant)."""
     receivers = [p["receiver_id"] for p in people]
@@ -124,9 +211,17 @@ def deliver(messages):
     return failed
 
 
+def wishlist_url(person):
+    return url_for("wishlist", token=person["wishlist_token"], _external=True)
+
+
+def draw_email(person, receiver, group, note=None):
+    return build_email(dict(person), dict(receiver), event_of(group), note, wishlist_url(person))
+
+
 def send_draw_emails(group, people, note=None):
     by_id = {p["id"]: p for p in people}
-    messages = [build_email(p, by_id[p["receiver_id"]], event_of(group), note) for p in people]
+    messages = [draw_email(p, by_id[p["receiver_id"]], group, note) for p in people]
     try:
         failed = deliver(messages)
     except (ValueError, OSError, smtplib.SMTPException):
@@ -296,6 +391,7 @@ def run_draw(token):
     is_redraw = bool(group["drawn_at"])
     pairs = draw(people)
     db.save_draw(conn, group["id"], [(giver["id"], receiver["id"]) for giver, receiver in pairs])
+    db.ensure_wishlist_tokens(conn, group["id"])
     send_draw_emails(group, db.participants(conn, group["id"]), REDRAW_NOTE if is_redraw else None)
     return redirect(url_for("manage", token=token))
 
@@ -310,9 +406,11 @@ def resend(token, pid):
         flash("Il faut d'abord faire le tirage avec la liste actuelle.", "error")
         return redirect(url_for("manage", token=token))
 
+    db.ensure_wishlist_tokens(conn, group["id"])
+    person = db.get_participant(conn, group["id"], pid)
     receiver = db.get_participant(conn, group["id"], person["receiver_id"])
     try:
-        failed = deliver([build_email(person, receiver, event_of(group))])
+        failed = deliver([draw_email(person, receiver, group)])
     except (ValueError, OSError, smtplib.SMTPException):
         app.logger.exception("Échec du renvoi")
         failed = [person["email"]]
@@ -333,12 +431,58 @@ def join(token):
     if request.method == "POST" and is_open:
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
+        wishlist, wishlist_error = read_wishlist(request.form)
+
+        # Déjà inscrit·e ? Le prénom et l'email doivent correspondre, avec une
+        # question de confirmation en cas de faute de frappe.
+        answer = request.form.get("answer")
+        case, existing = find_registration(people, name, email)
+
+        if case == "choose":
+            # Plusieurs inscrits proches : la personne choisit qui elle est.
+            # On ne garde le choix que s'il fait bien partie des candidats.
+            picked = next((p for p in existing if str(p["id"]) == request.form.get("pick")), None)
+            if picked:
+                case, existing = "same", picked
+            elif answer == "no":
+                case, existing = None, None
+            else:
+                choices = [(p["id"], p["name"], mask_email(p["email"])) for p in existing]
+                return render_template("join.html", group=group, question="Qui es-tu ?",
+                                       choices=choices, form=request.form)
+
+        if case in ("confirm_name", "confirm_email") and answer is None:
+            question = (
+                f"Es-tu bien {existing['name']} ?"
+                if case == "confirm_name"
+                else f"Es-tu déjà inscrit·e avec l'adresse {mask_email(existing['email'])} ?"
+            )
+            return render_template("join.html", group=group, question=question, form=request.form)
+
+        if case == "same" or (case in ("confirm_name", "confirm_email") and answer == "yes"):
+            db.ensure_wishlist_tokens(conn, group["id"])
+            existing = db.get_participant(conn, group["id"], existing["id"])
+            return render_template(
+                "join.html",
+                group=group,
+                already=True,
+                has_wishlist=bool(existing["wishlist"]),
+                wishlist_link=url_for("wishlist", token=existing["wishlist_token"]),
+            )
+
+        if case in ("email_taken", "confirm_name"):
+            flash(f"L'email {email} est déjà inscrit avec un autre prénom. Vérifie ton prénom et ton email.", "error")
+            return render_template("join.html", group=group, is_open=True, form=request.form), 400
+
+        # Sinon (personne de connu, ou « non » à « Es-tu déjà inscrit·e avec … ? ») :
+        # c'est une nouvelle inscription.
         error = check_participant(name, email, people)
+        error = error or wishlist_error
         if error:
             flash(error, "error")
             return render_template("join.html", group=group, is_open=True, form=request.form), 400
         try:
-            db.add_participant(conn, group["id"], name, email)
+            db.add_participant(conn, group["id"], name, email, wishlist)
         except db.IntegrityError:
             conn.rollback()
             flash(f"L'email {email} est déjà inscrit.", "error")
@@ -346,6 +490,44 @@ def join(token):
         return render_template("join.html", group=group, joined_name=name)
 
     return render_template("join.html", group=group, is_open=is_open, form={})
+
+
+@app.route("/wishlist/<token>", methods=["GET", "POST"])
+def wishlist(token):
+    conn = get_db()
+    person = db.participant_by_wishlist_token(conn, token) or abort(404)
+    group = db.get_group(conn, person["group_id"])
+
+    if request.method == "POST":
+        text, error = read_wishlist(request.form)
+        if error:
+            flash(error, "error")
+            items = request.form.getlist("item")
+            return render_template("wishlist.html", group=group, person=person, items=items), 400
+
+        changed = text != person["wishlist"]
+        db.update_wishlist(conn, person["id"], text)
+        person = db.participant_by_wishlist_token(conn, token)
+
+        # Après le tirage, la personne qui l'a piochée reçoit la nouvelle wishlist.
+        giver = db.giver_of(conn, group["id"], person["id"]) if group["drawn_at"] else None
+        if giver and changed and text:
+            try:
+                failed = deliver([build_wishlist_email(dict(giver), dict(person), event_of(group))])
+            except (ValueError, OSError, smtplib.SMTPException):
+                app.logger.exception("Échec de l'envoi de la wishlist")
+                failed = [giver["email"]]
+            if failed:
+                flash("Ta wishlist est enregistrée, mais l'email n'a pas pu partir. Réessaie plus tard.", "error")
+            else:
+                flash("Ta wishlist est enregistrée et ton Père Noël secret l'a reçue par email.", "success")
+        elif changed:
+            flash("Ta wishlist est enregistrée. Elle sera envoyée avec le tirage.", "success")
+        else:
+            flash("Ta wishlist est enregistrée.", "success")
+        return redirect(url_for("wishlist", token=token))
+
+    return render_template("wishlist.html", group=group, person=person, items=wishlist_items(person["wishlist"]))
 
 
 @app.errorhandler(404)

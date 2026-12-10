@@ -1,0 +1,12 @@
+{# Liste d'idées de cadeaux : une ligne par idée, avec ajout et retrait. #}
+{% macro wishlist_fields(items, max_items, max_length) -%}
+<div class="rows wish-rows" data-rows data-max="{{ max_items }}" data-enter-adds>
+  {% for item in (items or [""]) %}
+  <div class="row wish-row" data-row>
+    <input name="item" maxlength="{{ max_length }}" placeholder="Une idée de cadeau" aria-label="Idée de cadeau" value="{{ item }}">
+    <button type="button" class="icon-btn" data-remove-row aria-label="Retirer cette idée">×</button>
+  </div>
+  {% endfor %}
+</div>
+<button type="button" class="btn btn-ghost" data-add-row {{ 'disabled' if (items or [""])|length >= max_items }}>+ Ajouter une idée</button>
+{%- endmacro %}

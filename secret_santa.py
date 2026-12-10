@@ -44,6 +44,9 @@ def validate_participants(participants):
         raise ValueError("Deux participants ont le même nom.")
     if len(set(emails)) != len(emails):
         raise ValueError("Deux participants ont le même email.")
+    for p in participants:
+        if not isinstance(p.get("wishlist", ""), str):
+            raise ValueError(f"La wishlist de {p['name']} doit être un texte.")
     for email in emails:
         if not is_valid_email(email):
             raise ValueError(f"Email invalide : {email}")
@@ -114,60 +117,52 @@ def load_draw(path):
     return pairs, record.get("event", {})
 
 
-def build_email(giver, receiver, event, note=None):
-    """Construit l'email envoyé à `giver`. `note` s'affiche en haut (ex. nouveau tirage)."""
-    title = event.get("title") or "Secret Santa"
-    budget = event.get("budget")
-    date = event.get("date")
-    message = event.get("message")
+NO_WISHLIST_PENDING = (
+    "La personne que tu as piochée n'a pas mis de wishlist. Elle va recevoir un lien "
+    "pour en faire une, et tu recevras un mail avec sa wishlist."
+)
+NO_WISHLIST = "La personne que tu as piochée n'a pas mis de wishlist."
 
-    details_text = []
-    details_html = []
-    if budget:
-        details_text.append(f"Budget : {budget}")
-        details_html.append(f"<strong>Budget :</strong> {html.escape(budget)}")
-    if date:
-        details_text.append(f"Date de l'échange : {date}")
-        details_html.append(f"<strong>Date de l'échange :</strong> {html.escape(date)}")
 
-    text = "\n".join(
-        [
-            *([note, ""] if note else []),
-            f"Bonjour {giver['name']} !",
-            "",
-            f"Le tirage du {title} a été fait.",
-            "",
-            f"Tu dois offrir un cadeau à : {receiver['name'].upper()}",
-            "",
-            *details_text,
-            *([message] if message else []),
-            "",
-            "Chut... c'est un secret, ne le dis à personne !",
-        ]
+def _wish_items(wishlist):
+    """Les idées d'une wishlist : une par ligne, lignes vides ignorées."""
+    return [line.strip() for line in wishlist.splitlines() if line.strip()]
+
+
+def _wish_text(wishlist):
+    return "\n".join(f"- {item}" for item in _wish_items(wishlist))
+
+
+def _wish_html(wishlist):
+    items = "".join(
+        f'<li style="margin:0 0 6px;">{html.escape(item)}</li>' for item in _wish_items(wishlist)
+    )
+    return f'<ul style="margin:0;padding-left:20px;">{items}</ul>'
+
+
+def _wishlist_box(name, wishlist):
+    return (
+        '<div style="margin:24px 0 0;padding:18px 20px;border-radius:12px;background:#fdf6e3;'
+        'border-left:5px solid #b3202a;text-align:left;">'
+        '<div style="font-size:13px;color:#b3202a;text-transform:uppercase;letter-spacing:2px;'
+        f'font-weight:bold;">La wishlist de {html.escape(name)}</div>'
+        f'<div style="margin-top:10px;font-size:16px;color:#222;line-height:1.6;">{_wish_html(wishlist)}</div>'
+        "</div>"
     )
 
-    details_block = ""
-    if details_html:
-        details_block = (
-            '<p style="margin:24px 0 0;font-size:15px;color:#444;line-height:1.8;">'
-            + "<br>".join(details_html)
-            + "</p>"
-        )
-    note_block = ""
-    if note:
-        note_block = (
-            '<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;'
-            'background:#fff4d6;color:#7a5200;font-size:15px;">'
-            f"{html.escape(note)}</p>"
-        )
-    message_block = ""
-    if message:
-        message_block = (
-            '<p style="margin:16px 0 0;font-size:15px;color:#444;">'
-            f"{html.escape(message)}</p>"
-        )
 
-    body = f"""\
+def _button(url, label):
+    return (
+        '<p style="margin:24px 0 0;">'
+        f'<a href="{html.escape(url)}" style="display:inline-block;padding:12px 22px;border-radius:999px;'
+        'background:#1f6b3a;color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;">'
+        f"{html.escape(label)}</a></p>"
+    )
+
+
+def _email_html(title, inner):
+    """Habillage commun des emails : en-tête rouge, contenu, pied vert."""
+    return f"""\
 <!DOCTYPE html>
 <html lang="fr">
 <body style="margin:0;padding:0;background:#f4efe6;font-family:Georgia,'Times New Roman',serif;">
@@ -178,15 +173,7 @@ def build_email(giver, receiver, event, note=None):
           <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:normal;letter-spacing:1px;">{html.escape(title)}</h1>
         </td></tr>
         <tr><td style="padding:32px 28px;text-align:center;">
-          {note_block}
-          <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(giver['name'])}</strong> !</p>
-          <p style="margin:16px 0 0;font-size:16px;color:#555;">Le tirage a été fait. Cette année, tu offres un cadeau à&nbsp;:</p>
-          <div style="margin:24px auto 0;padding:24px 16px;border:3px dashed #1f6b3a;border-radius:14px;background:#eef7f0;">
-            <div style="font-size:14px;color:#1f6b3a;text-transform:uppercase;letter-spacing:3px;">Ta personne</div>
-            <div style="margin-top:10px;font-size:40px;font-weight:bold;color:#b3202a;line-height:1.2;">{html.escape(receiver['name'])}</div>
-          </div>
-          {details_block}
-          {message_block}
+          {inner}
           <p style="margin:28px 0 0;font-size:14px;color:#888;font-style:italic;">Chut... c'est un secret, ne le dis à personne !</p>
         </td></tr>
         <tr><td style="background:#1f6b3a;padding:14px;text-align:center;color:#ffffff;font-size:13px;">Joyeuses fêtes !</td></tr>
@@ -197,11 +184,157 @@ def build_email(giver, receiver, event, note=None):
 </html>
 """
 
+
+def _receiver_box(name):
+    return (
+        '<div style="margin:24px auto 0;padding:24px 16px;border:3px dashed #1f6b3a;border-radius:14px;background:#eef7f0;">'
+        '<div style="font-size:14px;color:#1f6b3a;text-transform:uppercase;letter-spacing:3px;">Ta personne</div>'
+        f'<div style="margin-top:10px;font-size:40px;font-weight:bold;color:#b3202a;line-height:1.2;">{html.escape(name)}</div>'
+        "</div>"
+    )
+
+
+def build_email(giver, receiver, event, note=None, wishlist_url=None):
+    """Construit l'email du tirage envoyé à `giver`.
+
+    `note` s'affiche en haut (ex. nouveau tirage). `wishlist_url` est le lien
+    personnel du site pour que `giver` écrive sa propre wishlist ; sans lui
+    (script en terminal), on ne promet pas de wishlist à venir.
+    """
+    title = event.get("title") or "Secret Santa"
+    budget = event.get("budget")
+    date = event.get("date")
+    message = event.get("message")
+    their_wishlist = (receiver.get("wishlist") or "").strip()
+    own_wishlist = (giver.get("wishlist") or "").strip()
+    no_wishlist = NO_WISHLIST_PENDING if wishlist_url else NO_WISHLIST
+
+    details_text = []
+    details_html = []
+    if budget:
+        details_text.append(f"Budget : {budget}")
+        details_html.append(f"<strong>Budget :</strong> {html.escape(budget)}")
+    if date:
+        details_text.append(f"Date de l'échange : {date}")
+        details_html.append(f"<strong>Date de l'échange :</strong> {html.escape(date)}")
+
+    if their_wishlist:
+        wishlist_text = [f"La wishlist de {receiver['name']} :", _wish_text(their_wishlist)]
+    else:
+        wishlist_text = [no_wishlist]
+
+    own_text = []
+    if wishlist_url:
+        if own_wishlist:
+            own_text = ["", f"Modifier ma wishlist : {wishlist_url}"]
+        else:
+            own_text = ["", "Tu n'as pas encore de wishlist. Fais-la ici pour aider ton Père Noël secret :", wishlist_url]
+
+    text = "\n".join(
+        [
+            *([note, ""] if note else []),
+            f"Bonjour {giver['name']} !",
+            "",
+            f"Le tirage du {title} a été fait.",
+            "",
+            f"Tu dois offrir un cadeau à : {receiver['name'].upper()}",
+            "",
+            *wishlist_text,
+            "",
+            *details_text,
+            *([message] if message else []),
+            *own_text,
+            "",
+            "Chut... c'est un secret, ne le dis à personne !",
+        ]
+    )
+
+    note_block = ""
+    if note:
+        note_block = (
+            '<p style="margin:0 0 20px;padding:12px 14px;border-radius:10px;'
+            'background:#fff4d6;color:#7a5200;font-size:15px;">'
+            f"{html.escape(note)}</p>"
+        )
+    if their_wishlist:
+        wishlist_block = _wishlist_box(receiver["name"], their_wishlist)
+    else:
+        wishlist_block = (
+            '<p style="margin:24px 0 0;padding:14px 16px;border-radius:12px;background:#f3f3f3;'
+            f'color:#555;font-size:15px;font-style:italic;">{html.escape(no_wishlist)}</p>'
+        )
+    details_block = ""
+    if details_html:
+        details_block = (
+            '<p style="margin:24px 0 0;font-size:15px;color:#444;line-height:1.8;">'
+            + "<br>".join(details_html)
+            + "</p>"
+        )
+    message_block = ""
+    if message:
+        message_block = (
+            '<p style="margin:16px 0 0;font-size:15px;color:#444;">'
+            f"{html.escape(message)}</p>"
+        )
+    own_block = ""
+    if wishlist_url:
+        if own_wishlist:
+            own_block = (
+                '<p style="margin:24px 0 0;font-size:14px;">'
+                f'<a href="{html.escape(wishlist_url)}" style="color:#1f6b3a;">Modifier ma wishlist</a></p>'
+            )
+        else:
+            own_block = (
+                '<p style="margin:28px 0 0;font-size:15px;color:#444;">Tu n\'as pas encore de wishlist. '
+                "Fais-la pour aider ton Père Noël secret :</p>"
+                + _button(wishlist_url, "Faire ma wishlist")
+            )
+
+    inner = f"""
+          {note_block}
+          <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(giver['name'])}</strong> !</p>
+          <p style="margin:16px 0 0;font-size:16px;color:#555;">Le tirage a été fait. Cette année, tu offres un cadeau à&nbsp;:</p>
+          {_receiver_box(receiver['name'])}
+          {wishlist_block}
+          {details_block}
+          {message_block}
+          {own_block}"""
+
     msg = EmailMessage()
     msg["Subject"] = f"{title} : découvre ta personne !"
     msg["To"] = giver["email"]
     msg.set_content(text)
-    msg.add_alternative(body, subtype="html")
+    msg.add_alternative(_email_html(title, inner), subtype="html")
+    return msg
+
+
+def build_wishlist_email(giver, receiver, event):
+    """Email envoyé à `giver` quand `receiver` (sa personne) écrit ou modifie sa wishlist."""
+    title = event.get("title") or "Secret Santa"
+    wishlist = (receiver.get("wishlist") or "").strip()
+
+    text = "\n".join(
+        [
+            f"Bonjour {giver['name']} !",
+            "",
+            f"{receiver['name']}, la personne que tu as piochée, a écrit sa wishlist :",
+            "",
+            _wish_text(wishlist),
+            "",
+            "Chut... c'est un secret, ne le dis à personne !",
+        ]
+    )
+    inner = f"""
+          <p style="margin:0;font-size:18px;color:#222;">Bonjour <strong>{html.escape(giver['name'])}</strong> !</p>
+          <p style="margin:16px 0 0;font-size:16px;color:#555;">La personne que tu as piochée a écrit sa wishlist&nbsp;:</p>
+          {_receiver_box(receiver['name'])}
+          {_wishlist_box(receiver['name'], wishlist)}"""
+
+    msg = EmailMessage()
+    msg["Subject"] = f"{title} : la wishlist de {receiver['name']}"
+    msg["To"] = giver["email"]
+    msg.set_content(text)
+    msg.add_alternative(_email_html(title, inner), subtype="html")
     return msg
 
 
@@ -267,7 +400,11 @@ def main():
     if args.preview:
         example = build_email(
             {"name": "Alice", "email": "alice@example.com"},
-            {"name": "Bob", "email": "bob@example.com"},
+            {
+                "name": "Bob",
+                "email": "bob@example.com",
+                "wishlist": "Un livre de cuisine italienne\nDes chaussettes de Noël bien moches\nDu chocolat noir",
+            },
             {"title": "Secret Santa 2026", "budget": "20 €", "date": "24 décembre"},
         )
         html_part = example.get_body(preferencelist=("html",)).get_content()

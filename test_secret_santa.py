@@ -34,6 +34,27 @@ class EmailTest(unittest.TestCase):
         self.assertNotIn("<Bob>", html_part)
 
 
+class WishlistEmailTest(unittest.TestCase):
+    def test_receiver_wishlist_is_shown(self):
+        msg = build_email(
+            {"name": "Alice", "email": "a@example.com"},
+            {"name": "Bob", "email": "b@example.com", "wishlist": "Un livre\nDu thé"},
+            {"title": "Secret Santa"},
+        )
+        self.assertIn(">Un livre</li>", msg.get_body(preferencelist=("html",)).get_content())
+        self.assertIn("- Un livre\n- Du thé", msg.get_body(preferencelist=("plain",)).get_content())
+
+    def test_missing_wishlist_in_terminal_does_not_promise_a_mail(self):
+        msg = build_email(
+            {"name": "Alice", "email": "a@example.com"},
+            {"name": "Bob", "email": "b@example.com"},
+            {"title": "Secret Santa"},
+        )
+        text = msg.get_body(preferencelist=("plain",)).get_content()
+        self.assertIn("n'a pas mis de wishlist", text)
+        self.assertNotIn("tu recevras un mail", text)
+
+
 class SaveDrawTest(unittest.TestCase):
     def test_saved_draw_can_be_reloaded_without_showing_receivers(self):
         people = [
