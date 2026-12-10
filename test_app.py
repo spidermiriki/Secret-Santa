@@ -189,21 +189,70 @@ class WebTest(unittest.TestCase):
         self.assertEqual(self.sent, [])
         self.assertEqual([p for p in self.people(group) if p["name"] == "Chloé"][0]["wishlist"], "Du thé")
 
-    def test_already_registered_gets_wishlist_button(self):
-        token, group = self.create_group()
-        invite = f"/rejoindre/{group['invite_token']}"
-        page = self.client.post(invite, data={"name": "Quelqu'un", "email": "ALICE@example.com"}).get_data(as_text=True)
+    def join(self, group, **data):
+        return self.client.post(f"/rejoindre/{group['invite_token']}", data=data).get_data(as_text=True)
+
+    def test_already_registered_same_name_and_email_gets_wishlist_button(self):
+        token, group = self.create_group([("Élodie", "elodie@example.com"), ("Bob", "bob@example.com")])
+        page = self.join(group, name="  elodie ", email="ELODIE@example.com")  # accents, casse, espaces
         self.assertIn("Tu es déjà inscrit·e", page)
         self.assertIn("Faire ma wishlist", page)
         self.assertEqual(len(self.people(group)), 2)
         self.assertEqual(self.sent, [])
 
-        alice = [p for p in self.people(group) if p["name"] == "Alice"][0]
-        self.assertIn(f'href="/wishlist/{alice["wishlist_token"]}"', page)
+        elodie = [p for p in self.people(group) if p["email"] == "elodie@example.com"][0]
+        self.assertIn(f'href="/wishlist/{elodie["wishlist_token"]}"', page)
+        self.client.post(f"/wishlist/{elodie['wishlist_token']}", data={"item": ["Du thé", "  "]})
+        self.assertIn("Modifier ma wishlist", self.join(group, name="Élodie", email="elodie@example.com"))
 
-        self.client.post(f"/wishlist/{alice['wishlist_token']}", data={"item": ["Du thé", "  "]})
-        page = self.client.post(invite, data={"name": "Alice", "email": "alice@example.com"}).get_data(as_text=True)
-        self.assertIn("Modifier ma wishlist", page)
+    def test_same_email_name_typo_asks_confirmation(self):
+        token, group = self.create_group()
+        page = self.join(group, name="Alcie", email="alice@example.com")
+        self.assertIn("Es-tu bien Alice ?", page)
+        self.assertNotIn("/wishlist/", page)
+
+        page = self.join(group, name="Alcie", email="alice@example.com", answer="yes")
+        self.assertIn("Tu es déjà inscrit·e", page)
+        self.assertIn("/wishlist/", page)
+
+        page = self.join(group, name="Alcie", email="alice@example.com", answer="no")
+        self.assertIn("déjà inscrit avec un autre prénom", page)
+        self.assertNotIn("/wishlist/", page)
+        self.assertEqual(len(self.people(group)), 2)
+
+    def test_same_email_other_name_is_refused_without_revealing_name(self):
+        token, group = self.create_group()
+        page = self.join(group, name="Zorro", email="alice@example.com")
+        self.assertIn("déjà inscrit avec un autre prénom", page)
+        self.assertNotIn("Alice", page)
+        self.assertNotIn("/wishlist/", page)
+        self.assertEqual(len(self.people(group)), 2)
+
+    def test_email_typo_asks_confirmation_with_masked_email(self):
+        token, group = self.create_group([("Alice", "alice@gmail.com"), ("Bob", "bob@example.com")])
+        page = self.join(group, name="Alice", email="alice@gmial.com")
+        self.assertIn("Es-tu déjà inscrit·e avec l&#39;adresse al***@gmail.com ?", page)
+        self.assertNotIn("alice@gmail.com", page)
+
+        page = self.join(group, name="Alice", email="alice@gmial.com", answer="yes")
+        self.assertIn("Tu es déjà inscrit·e", page)
+
+        # « Non » : c'est une nouvelle inscription (ici refusée, le prénom est déjà pris).
+        page = self.join(group, name="Alice", email="alice@gmial.com", answer="no")
+        self.assertIn("déjà un participant qui s&#39;appelle Alice", page)
+
+    def test_close_email_but_different_person_registers_normally(self):
+        token, group = self.create_group()
+        page = self.join(group, name="Bruno", email="bobb@example.com")
+        self.assertIn("C'est noté, Bruno", page)
+        self.assertEqual(len(self.people(group)), 3)
+
+    def test_name_helpers(self):
+        self.assertTrue(web.names_close("Élodie", "elodie"))
+        self.assertTrue(web.names_close("Alice", "Alcie"))
+        self.assertFalse(web.names_close("Alice", "Zorro"))
+        self.assertEqual(web.edit_distance("alice@gmail.com", "alice@gmial.com"), 2)
+        self.assertEqual(web.mask_email("alice@gmail.com"), "al***@gmail.com")
 
     def test_unknown_wishlist_token_is_404(self):
         self.assertEqual(self.client.get("/wishlist/inconnu").status_code, 404)

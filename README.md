@@ -79,7 +79,7 @@ Le site permet d'organiser un Secret Santa sans rien installer côté participan
 - Chacun peut écrire sa wishlist (texte libre) en s'inscrivant.
 - L'email du tirage contient la wishlist de la personne piochée. Si elle n'en a pas, l'email le dit et précise qu'elle va recevoir un lien pour en faire une.
 - Chaque participant reçoit dans son email un lien personnel pour faire (ou modifier) sa wishlist. Dès qu'il l'enregistre après le tirage, son Père Noël secret reçoit un nouvel email avec son nom et sa wishlist.
-- Une personne déjà inscrite qui repasse par le lien d'invitation avec son email voit un bouton pour faire ou modifier sa wishlist.
+- Une personne déjà inscrite qui repasse par le lien d'invitation voit un bouton pour faire ou modifier sa wishlist, à condition que son prénom et son email correspondent. Les fautes de frappe sont tolérées : en cas de doute, le site demande « Es-tu bien … ? » (l'email proposé est masqué). Un email connu avec un prénom très différent est refusé.
 
 Dans le script en terminal, la wishlist est un champ `wishlist` facultatif de `participants.json`, recopié dans l'email du tirage.
 

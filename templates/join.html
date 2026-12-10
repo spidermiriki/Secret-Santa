@@ -22,6 +22,21 @@
   <p>Tu recevras le nom de ta personne par email au moment du tirage.</p>
   <p class="hint">Pour faire ou modifier ta wishlist plus tard, repasse par ce lien avec ton email.</p>
 </div>
+{% elif question %}
+<form class="card card-center" method="post">
+  <div class="big-icon">{{ icon("star") }}</div>
+  <h2>{{ question }}</h2>
+  <p>Il y a peut-être une petite faute de frappe : quelqu'un de très proche est déjà inscrit.</p>
+  <input type="hidden" name="name" value="{{ form.get('name', '') }}">
+  <input type="hidden" name="email" value="{{ form.get('email', '') }}">
+  {% for item in form.getlist('item') %}
+  <input type="hidden" name="item" value="{{ item }}">
+  {% endfor %}
+  <div class="choice">
+    <button class="btn btn-primary" type="submit" name="answer" value="yes">Oui, c'est moi</button>
+    <button class="btn btn-ghost" type="submit" name="answer" value="no">Non</button>
+  </div>
+</form>
 {% elif already %}
 <div class="card card-center">
   <div class="big-icon">{{ icon("check") }}</div>

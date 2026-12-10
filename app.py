@@ -1,8 +1,10 @@
 """Site web Secret Santa : création de groupes, inscriptions et tirage."""
 
+import difflib
 import os
 import secrets
 import smtplib
+import unicodedata
 from email.message import EmailMessage
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
@@ -23,6 +25,8 @@ from secret_santa import (
 MAX_PARTICIPANTS = 50
 MAX_NAME_LENGTH = 60
 MAX_EMAIL_LENGTH = 254
+NAME_SIMILARITY = 0.75  # au-delà, deux prénoms sont considérés comme une faute de frappe
+MAX_EMAIL_TYPOS = 2     # lettres d'écart tolérées entre deux emails
 MAX_WISH_ITEMS = 20
 MAX_WISH_ITEM_LENGTH = 200
 REDRAW_NOTE = (
@@ -125,6 +129,59 @@ def read_wishlist(form):
 
 def wishlist_items(text):
     return text.split("\n") if text else []
+
+
+def normalize_name(name):
+    """Prénom comparable : sans accents, en minuscules, espaces simplifiés."""
+    decomposed = unicodedata.normalize("NFKD", name)
+    without_accents = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return " ".join(without_accents.lower().split())
+
+
+def names_close(a, b):
+    """Vrai si deux prénoms sont identiques ou ne diffèrent que d'une faute de frappe."""
+    a, b = normalize_name(a), normalize_name(b)
+    return a == b or difflib.SequenceMatcher(None, a, b).ratio() >= NAME_SIMILARITY
+
+
+def edit_distance(a, b):
+    """Nombre minimal de lettres à ajouter, retirer ou changer pour passer de a à b."""
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        current = [i]
+        for j, cb in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ca != cb)))
+        previous = current
+    return previous[-1]
+
+
+def mask_email(email):
+    local, _, domain = email.partition("@")
+    return f"{local[:2]}***@{domain}"
+
+
+def find_registration(people, name, email):
+    """Cherche si la personne qui s'inscrit l'est déjà, fautes de frappe comprises.
+
+    Renvoie (cas, participant) avec cas parmi :
+    - "same" : même email et même prénom ;
+    - "confirm_name" : même email, prénom proche → on demande « Es-tu bien X ? » ;
+    - "email_taken" : même email, prénom différent → refus ;
+    - "confirm_email" : email proche et même prénom → on demande si c'est son adresse ;
+    - None : personne de connu.
+    """
+    email = email.lower()
+    for p in people:
+        if p["email"] == email:
+            if normalize_name(p["name"]) == normalize_name(name):
+                return "same", p
+            if names_close(p["name"], name):
+                return "confirm_name", p
+            return "email_taken", p
+    for p in people:
+        if edit_distance(p["email"], email) <= MAX_EMAIL_TYPOS and names_close(p["name"], name):
+            return "confirm_email", p
+    return None, None
 
 
 def draw_is_stale(people):
@@ -369,9 +426,20 @@ def join(token):
         email = request.form.get("email", "").strip()
         wishlist, wishlist_error = read_wishlist(request.form)
 
-        # Déjà inscrit·e : on propose directement de faire ou modifier sa wishlist.
-        existing = next((p for p in people if p["email"] == email.lower()), None)
-        if existing:
+        # Déjà inscrit·e ? Le prénom et l'email doivent correspondre, avec une
+        # question de confirmation en cas de faute de frappe.
+        answer = request.form.get("answer")
+        case, existing = find_registration(people, name, email)
+
+        if case in ("confirm_name", "confirm_email") and answer is None:
+            question = (
+                f"Es-tu bien {existing['name']} ?"
+                if case == "confirm_name"
+                else f"Es-tu déjà inscrit·e avec l'adresse {mask_email(existing['email'])} ?"
+            )
+            return render_template("join.html", group=group, question=question, form=request.form)
+
+        if case == "same" or (case in ("confirm_name", "confirm_email") and answer == "yes"):
             db.ensure_wishlist_tokens(conn, group["id"])
             existing = db.get_participant(conn, group["id"], existing["id"])
             return render_template(
@@ -382,6 +450,12 @@ def join(token):
                 wishlist_link=url_for("wishlist", token=existing["wishlist_token"]),
             )
 
+        if case in ("email_taken", "confirm_name"):
+            flash(f"L'email {email} est déjà inscrit avec un autre prénom. Vérifie ton prénom et ton email.", "error")
+            return render_template("join.html", group=group, is_open=True, form=request.form), 400
+
+        # Sinon (personne de connu, ou « non » à « Es-tu déjà inscrit·e avec … ? ») :
+        # c'est une nouvelle inscription.
         error = check_participant(name, email, people)
         error = error or wishlist_error
         if error:

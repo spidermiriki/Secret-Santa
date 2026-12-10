@@ -281,6 +281,7 @@ body {
 .rows .wish-row .icon-btn { grid-row: auto; grid-column: auto; }
 .wish-rows { margin-top: 6px; }
 .btn + .hint, .field + .hint { margin-top: 12px; }
+.choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
 .empty { color: var(--muted); font-style: italic; }
 .quote { font-style: italic; color: var(--gold); }
 .count { float: right; font-size: 0.95rem; font-weight: 600; color: var(--muted); }
